@@ -1,0 +1,167 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import { LockKeyhole } from "lucide-react";
+import type { SolutionTheoryField, TheoryAssessment, TheorySupport } from "@/domain/shared/types";
+
+type TheoryOption = { value: string; label: string };
+type Evidence = { id: string; name: string };
+export type Result = { score: number; correctFields: string[]; decisiveEvidenceIds: string[]; classification: string; reconstruction: string; assessment?: TheoryAssessment | null };
+export type TheoryDraft = { suspectId?: string; motive?: string; method?: string; crimeLocation?: string; evidenceIds?: string[]; explanation?: string; support?: TheorySupport };
+const fieldLabels: Record<SolutionTheoryField, string> = { culprit: "Culpado", motive: "Motivo", method: "Método", crimeLocation: "Local" };
+
+function OptionGroup({ label, name, options, value, onChange, lockedMessage }: { label: string; name: string; options: TheoryOption[]; value: string; onChange: (value: string) => void; lockedMessage: string }) {
+  if (options.length === 0) {
+    return (
+      <div className="theory-locked">
+        <LockKeyhole size={16} aria-hidden="true" />
+        <span><strong>{label}</strong><span>{lockedMessage}</span></span>
+      </div>
+    );
+  }
+
+  return (
+    <fieldset className="choice-set">
+      <legend>{label}</legend>
+      {options.map((option) => (
+        <label className="choice" key={option.value}>
+          <input checked={value === option.value} onChange={() => onChange(option.value)} type="radio" name={name} value={option.value} />
+          {option.label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+export function TheoryForm({ investigationId, options, evidence, dialogues = [], gameplayVersion = 1, initialDraft, initialResult, closed = false, onResolved }: { investigationId: string; options: { suspects: TheoryOption[]; motives: TheoryOption[]; methods: TheoryOption[]; crimeLocations: TheoryOption[] }; evidence: Evidence[]; dialogues?: { id: string; answer: string; speaker: string }[]; gameplayVersion?: number; initialDraft?: TheoryDraft | null; initialResult?: Result | null; closed?: boolean; onResolved: () => Promise<void> }) {
+  const [suspectId, setSuspectId] = useState(initialDraft?.suspectId ?? "");
+  const [motive, setMotive] = useState(initialDraft?.motive ?? "");
+  const [method, setMethod] = useState(initialDraft?.method ?? "");
+  const [crimeLocation, setCrimeLocation] = useState(initialDraft?.crimeLocation ?? "");
+  const [evidenceIds, setEvidenceIds] = useState<string[]>(initialDraft?.evidenceIds ?? []);
+  const [localResult, setResult] = useState<Result | null>(null);
+  const result = localResult ?? initialResult;
+  const [support, setSupport] = useState<TheorySupport>(initialDraft?.support ?? { culprit: [], motive: [], method: [], crimeLocation: [] });
+  const [explanation, setExplanation] = useState(initialDraft?.explanation ?? "");
+  const [saved, setSaved] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const versionTwo = gameplayVersion === 2;
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const missing = [
+    suspectId ? null : "o culpado",
+    motive ? null : "o motivo",
+    method ? null : "o método",
+    crimeLocation ? null : "o local do crime",
+    versionTwo ? (Object.values(support).every((sources) => sources.length > 0) ? null : "fontes para cada conclusão") : evidenceIds.length > 0 ? null : "ao menos uma evidência",
+  ].filter((field): field is string => field !== null);
+
+  function toggleEvidence(evidenceId: string) {
+    setEvidenceIds((currentEvidence) => currentEvidence.includes(evidenceId) ? currentEvidence.filter((id) => id !== evidenceId) : [...currentEvidence, evidenceId]);
+  }
+
+  function payload() {
+    return { suspectId: suspectId || undefined, motive: motive || undefined, method: method || undefined, crimeLocation: crimeLocation || undefined, evidenceIds: versionTwo ? [...new Set(Object.values(support).flat().filter((source) => source.type === "evidence").map((source) => source.id))] : evidenceIds, explanation, ...(versionTwo ? { support } : {}) };
+  }
+
+  async function saveDraft() {
+    if (isSubmitting || closed) return;
+    setIsSubmitting(true); setError(""); setSaved("");
+    try {
+      const body = payload();
+      const response = await fetch(`/api/investigations/${investigationId}/theory`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!response.ok) throw new Error("Não foi possível salvar o rascunho.");
+      setSaved("Rascunho salvo. Você pode continuar investigando.");
+    } catch { setError("Não foi possível salvar o rascunho. Suas alterações permanecem nesta tela."); }
+    finally { setIsSubmitting(false); }
+  }
+
+  async function submitTheory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSubmitting || closed || !confirmed || missing.length) return;
+    setError("");
+    setIsSubmitting(true);
+    try {
+    const response = await fetch(`/api/investigations/${investigationId}/theory`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) });
+    if (!response.ok) {
+      const payload = await response.json() as { error?: { message?: string } };
+      setError(payload.error?.message ?? "Não foi possível avaliar sua teoria. Tente novamente.");
+      setIsSubmitting(false);
+      return;
+    }
+    setResult(await response.json() as Result);
+    setIsSubmitting(false);
+    await onResolved();
+    } catch { setError("A conexão foi interrompida. Reabra o arquivo para conferir se a teoria foi registrada antes de reenviar."); }
+    finally { setIsSubmitting(false); }
+  }
+
+  return (
+    <section aria-labelledby="teoria">
+      <div className="section-head">
+        <h2 id="teoria">{result ? "Resultado" : "Sua teoria"}</h2>
+      </div>
+
+      {result ? (
+        <div className="theory-result">
+          <p className="theory-score">{result.score}<small>/100</small></p>
+          <h3>{result.classification}</h3>
+          <p className="lead">{result.reconstruction}</p>
+          <p className="theory-hits">Acertos: {result.correctFields.join(", ") || "nenhum"}</p>
+          {result.assessment && <dl>{(Object.keys(fieldLabels) as SolutionTheoryField[]).map((field) => {
+            const item = result.assessment![field];
+            return <div key={field}><dt>{fieldLabels[field]}</dt><dd>{item.correct ? "Conclusão correta" : "Conclusão incorreta"} · {item.supported ? "sustentação completa" : item.refuted ? "refutada pelas fontes anexadas" : "sustentação insuficiente"}{item.confronted && " · inclui contradição comprovada"}{item.irrelevantSources > 0 && ` · ${item.irrelevantSources} fonte(s) sem relação de suporte`}</dd></div>;
+          })}</dl>}
+        </div>
+      ) : (
+        <div className="section-box">
+          <form onSubmit={submitTheory} onChange={() => { setSaved(""); setConfirmed(false); }}>
+            <fieldset className="theory-fields" disabled={closed || isSubmitting}>
+            <OptionGroup label="Quem cometeu o crime?" name="theory-suspect" options={options.suspects} value={suspectId} onChange={setSuspectId} lockedMessage="Nenhuma pessoa foi identificada." />
+            <OptionGroup label="Qual foi o motivo?" name="theory-motive" options={options.motives} value={motive} onChange={setMotive} lockedMessage="Encontre uma evidência ou depoimento sobre o motivo." />
+            <OptionGroup label="Como ocorreu?" name="theory-method" options={options.methods} value={method} onChange={setMethod} lockedMessage="Examine objetos que indiquem o método." />
+            <OptionGroup label="Onde o crime ocorreu?" name="theory-location" options={options.crimeLocations} value={crimeLocation} onChange={setCrimeLocation} lockedMessage="Compare indícios para localizar o crime." />
+
+            {versionTwo ? (Object.keys(fieldLabels) as SolutionTheoryField[]).map((field) => <fieldset className="choice-set" key={field}>
+              <legend>Fontes — {fieldLabels[field]}</legend>
+              <p className="field__hint">Vincule as provas e falas que sustentam esta conclusão. Até oito fontes.</p>
+              {[...evidence.map((item) => ({ type: "evidence" as const, id: item.id, label: item.name })), ...dialogues.map((turn) => ({ type: "dialogue" as const, id: turn.id, label: `${turn.speaker}: “${turn.answer}”` }))].map((source) => {
+                const checked = support[field].some((item) => item.type === source.type && item.id === source.id);
+                return <label className="choice" key={`${source.type}:${source.id}`}><input type="checkbox" checked={checked} disabled={!checked && support[field].length >= 8} onChange={() => setSupport((current) => ({ ...current, [field]: checked ? current[field].filter((item) => item.type !== source.type || item.id !== source.id) : [...current[field], { type: source.type, id: source.id }] }))} />{source.label}</label>;
+              })}
+            </fieldset>) : <fieldset className="choice-set choice-set--wide">
+              <legend>Quais evidências sustentam sua teoria?</legend>
+              {evidence.length === 0
+                ? <p className="empty">Descubra ao menos uma evidência na cena.</p>
+                : evidence.map((item) => (
+                    <label className="choice" key={item.id}>
+                      <input checked={evidenceIds.includes(item.id)} onChange={() => toggleEvidence(item.id)} type="checkbox" value={item.id} />
+                      {item.name}
+                    </label>
+                  ))}
+            </fieldset>}
+
+            <label className="field choice-set--wide">Explique sua linha de raciocínio (opcional)
+              <textarea className="control" rows={3} maxLength={2000} value={explanation} onChange={(event) => setExplanation(event.target.value)} />
+              <small>Texto para seu registro; não é pontuado pela IA.</small>
+            </label>
+            </fieldset>
+
+            <div className="theory-submit">
+              <button className="btn" disabled={closed || isSubmitting} onClick={saveDraft} type="button">Salvar rascunho</button>
+              <label className="choice"><input type="checkbox" checked={confirmed} disabled={closed || isSubmitting} onChange={(event) => { event.stopPropagation(); setConfirmed(event.target.checked); }} />Entendo que a acusação final encerra esta investigação e não poderá ser alterada.</label>
+              <button className="btn btn--primary" disabled={closed || isSubmitting || missing.length > 0 || !confirmed} type="submit">
+                {isSubmitting ? "Avaliando..." : "Apresentar teoria"}
+              </button>
+              {missing.length > 0 && <p className="field__hint">Ainda falta definir {missing.join(", ")}.</p>}
+              {error && <p className="field__error" role="status">{error}</p>}
+              {saved && <p role="status">{saved}</p>}
+              {closed && <p>Investigação encerrada. O arquivo está disponível somente para consulta.</p>}
+            </div>
+          </form>
+        </div>
+      )}
+    </section>
+  );
+}

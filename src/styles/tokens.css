@@ -1,0 +1,47 @@
+:root {
+  --night: #0b1020;
+  --night-raised: #12192b;
+  --paper: #d7d0c5;
+  --paper-muted: #929aab;
+  --line: #334055;
+  --red: #a64e4e;
+  --green: #6e8f7d;
+  --ink: #141926;
+
+  --red-text: #c06868;
+  --line-strong: #5b6d88;
+
+  --tint-paper: color-mix(in srgb, var(--paper) 7%, transparent);
+  --tint-red: color-mix(in srgb, var(--red) 16%, transparent);
+  --tint-green: color-mix(in srgb, var(--green) 14%, transparent);
+  --tint-raised: color-mix(in srgb, var(--night-raised) 55%, transparent);
+  --grid: color-mix(in srgb, var(--line) 14%, transparent);
+  --scrim: color-mix(in srgb, var(--night) 88%, transparent);
+
+  --serif: Georgia, "Times New Roman", serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --t-micro: 10px;
+  --t-small: 11px;
+  --t-meta: 12px;
+  --t-body: 14px;
+  --t-lead: 17px;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --s9: 96px;
+
+  --gutter: clamp(18px, 4vw, 56px);
+  --measure: 620px;
+  --control: 44px;
+  --nav-height: 60px;
+
+  --track: 1px;
+  --grid-size: 56px;
+}
