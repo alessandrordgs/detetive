@@ -1,0 +1,1 @@
+ALTER TABLE "detetive"."investigations" ADD COLUMN "theory_draft" jsonb;

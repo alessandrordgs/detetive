@@ -1,0 +1,1 @@
+ALTER TABLE "detetive"."dialogues" ADD COLUMN "stated_lie_ids" text[] DEFAULT ARRAY[]::text[] NOT NULL;

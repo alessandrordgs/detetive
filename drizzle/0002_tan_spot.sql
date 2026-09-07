@@ -1,0 +1,1 @@
+ALTER TABLE "detetive"."generation_attempts" ADD COLUMN "diagnostic" jsonb;

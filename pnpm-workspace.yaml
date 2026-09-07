@@ -1,0 +1,5 @@
+allowBuilds:
+  # Vitest/Vite need esbuild's platform binary; disabling its install script
+  # leaves a stale binary in pnpm's store and causes host/binary mismatches.
+  esbuild: true
+  unrs-resolver: false

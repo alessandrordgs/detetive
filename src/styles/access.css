@@ -1,0 +1,210 @@
+.access-shell {
+  display: grid;
+  align-content: center;
+  min-height: 100dvh;
+  padding: var(--s8) var(--gutter) var(--s7);
+}
+
+.access-back {
+  position: absolute;
+  top: var(--s5);
+  left: var(--gutter);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--control);
+  color: var(--paper-muted);
+  font-size: var(--t-meta);
+}
+
+.access-back:hover {
+  color: var(--paper);
+}
+
+.access-panel {
+  display: grid;
+  gap: var(--s4);
+  width: min(100%, 440px);
+}
+
+.access-symbol {
+  width: 88px;
+  height: 88px;
+  margin-bottom: var(--s5);
+  border: 1px solid var(--line);
+}
+
+.fingerprint-mark {
+  width: 100%;
+  height: 100%;
+  padding: var(--s4);
+  fill: none;
+  stroke: var(--red-text);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.access-panel h1 {
+  margin: 0;
+  font-size: clamp(48px, 12vw, 72px);
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+}
+
+.access-panel .lead {
+  font-size: var(--t-lead);
+}
+
+.google-access {
+  margin-top: var(--s5);
+}
+
+.access-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  color: var(--paper-muted);
+  font-size: var(--t-micro);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.access-divider::before,
+.access-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.access-aside {
+  display: none;
+}
+
+.briefing-page {
+  display: grid;
+  align-content: start;
+  gap: var(--s5);
+  min-height: 100dvh;
+  padding: var(--s7) var(--gutter) var(--s8);
+}
+
+.briefing-column {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  justify-self: start;
+  min-height: var(--control);
+  color: var(--paper-muted);
+  font-size: var(--t-meta);
+}
+
+.back-link:hover {
+  color: var(--paper);
+}
+
+.briefing-seal {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-top: var(--s6);
+  border: 1px solid var(--red);
+  color: var(--red-text);
+}
+
+.briefing-page h1 {
+  max-width: 20ch;
+  margin: 0;
+  font-size: clamp(44px, 11vw, 80px);
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+}
+
+.briefing-text {
+  max-width: var(--measure);
+  color: var(--paper-muted);
+  font-family: var(--serif);
+  font-size: clamp(17px, 4.6vw, 19px);
+  line-height: 1.6;
+}
+
+.briefing-file {
+  display: grid;
+  gap: var(--track);
+  max-width: var(--measure);
+  margin: var(--s5) 0;
+  background: var(--line);
+}
+
+.briefing-file > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s4);
+  padding: var(--s3) 0;
+  background: var(--night);
+}
+
+.briefing-file dt {
+  flex: none;
+  width: 96px;
+  color: var(--paper-muted);
+  font-size: var(--t-micro);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.briefing-file dd {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: var(--t-lead);
+}
+
+.briefing-action {
+  width: min(100%, 440px);
+  margin-top: var(--s3);
+}
+
+.guest-note {
+  max-width: 44ch;
+  color: var(--paper-muted);
+  font-size: var(--t-small);
+  line-height: 1.7;
+}
+
+@media (min-width: 1024px) {
+  .access-shell {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    align-items: center;
+    padding-block: var(--s7);
+  }
+
+  .access-panel {
+    justify-self: center;
+  }
+
+  .access-aside {
+    display: grid;
+    align-content: end;
+    gap: var(--s3);
+    align-self: stretch;
+    padding: var(--s6) var(--s5);
+    border-left: 1px solid var(--line);
+    background: var(--tint-raised);
+  }
+
+  .briefing-column {
+    max-width: 780px;
+    min-height: 58vh;
+    padding-right: clamp(var(--s6), 6vw, var(--s9));
+    border-right: 1px solid var(--line);
+  }
+}

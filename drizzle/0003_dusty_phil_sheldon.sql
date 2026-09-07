@@ -1,0 +1,3 @@
+CREATE UNIQUE INDEX "generation_attempt_request_attempt_unique" ON "detetive"."generation_attempts" USING btree ("request_id","attempt_number");--> statement-breakpoint
+ALTER TABLE "detetive"."generation_attempts" ADD CONSTRAINT "generation_attempt_number_check" CHECK ("detetive"."generation_attempts"."attempt_number" between 1 and 3);--> statement-breakpoint
+ALTER TABLE "detetive"."generation_attempts" ADD CONSTRAINT "generation_attempt_duration_check" CHECK ("detetive"."generation_attempts"."duration_ms" >= 0);
