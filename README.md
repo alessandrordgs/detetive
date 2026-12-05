@@ -1,47 +1,226 @@
-# Detetive
+<div align="center">
 
-Web app de investigação narrativa com casos determinísticos e geração procedural validada.
+# 🕵️‍♀️ Detetive
 
-## Ambiente local
+**As respostas nunca aparecem sozinhas. Elas deixam rastros.**
 
-```bash
-npm install
-npm run db:migrate
-npm run dev
-```
+Um jogo de investigação narrativa para o navegador, em que cada caso é gerado por IA,<br>
+validado por regras determinísticas e resolvido com lógica, não com sorte.
 
-## Variáveis
+![Next.js](https://img.shields.io/badge/Next.js-16-000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle-4169e1?logo=postgresql&logoColor=white)
+![Better Auth](https://img.shields.io/badge/Auth-Better%20Auth-222)
+![IA](https://img.shields.io/badge/IA-Maritaca%20Sabiá--4-2e7d32)
+![Vitest](https://img.shields.io/badge/tests-Vitest%20%2B%20Playwright-6e9f18?logo=vitest&logoColor=white)
 
-Copie `.env.example` para `.env` e configure:
+</div>
+
+---
+
+## 📜 O caso
+
+Detetive é um web app **mobile first** em que você assume o papel de uma detetive e precisa
+solucionar um crime analisando a cena, coletando provas, interrogando suspeitos e
+apresentando uma teoria final.
+
+A ideia central é simples: **o objetivo não é adivinhar o culpado, é provar.**
+Cada conclusão precisa ser sustentada por evidências e depoimentos que você realmente
+descobriu.
+
+> _"Só mais um caso."_ Sessões curtas, rejogáveis e com profundidade suficiente para
+> que você realmente investigue.
+
+## 🔍 Como se joga
 
 ```text
-DATABASE_URL
-TEST_DATABASE_URL
-BETTER_AUTH_SECRET
-BETTER_AUTH_URL
-GOOGLE_CLIENT_ID
-GOOGLE_CLIENT_SECRET
-MARITACA_API_KEY
-MARITACA_MODEL
-MARITACA_PROCEDURAL_MODEL
-CASE_GENERATION_HOURLY_LIMIT
-DIALOGUE_HOURLY_LIMIT
+  Novo caso ─▶ Briefing ─▶ Cena do crime ─▶ Investigação ─▶ Teoria ─▶ Acusação ─▶ Resultado
+                                               │
+                         ┌───────────┬─────────┼───────────┬──────────┐
+                     Suspeitos   Evidências  Interrogatórios  Caderno
 ```
 
-`TEST_DATABASE_URL` deve apontar para um banco exclusivo de testes. A suíte recusa usar
-implicitamente `DATABASE_URL` para evitar alterações acidentais em dados de desenvolvimento
-ou produção.
+| Etapa | O que você faz |
+| --- | --- |
+| 🗺️ **Cena do crime** | Explora pontos de interesse e descobre evidências físicas, documentais e temporais. |
+| 🗣️ **Interrogatório** | Faz perguntas livres aos suspeitos, que respondem em linguagem natural via IA. |
+| 🧾 **Apresentar provas** | Anexa até duas provas e uma fala anterior para confrontar o suspeito. |
+| ⚡ **Confronto** | Quando uma prova refuta uma mentira de verdade, o confronto fica registrado. |
+| 📓 **Caderno** | Reúne tudo o que foi descoberto ao longo da investigação. |
+| ⚖️ **Teoria** | Aponta culpado, motivo, método e local, citando as fontes que sustentam cada campo. |
 
-`MARITACA_PROCEDURAL_MODEL` usa `sabia-4-thinking`. Cada solicitação faz no máximo três
-chamadas, com timeout individual inferior a um minuto para respeitar o limite global de
-três minutos. Cada chamada permite até 8.000 tokens de saída, incluindo o raciocínio do
-modelo, para que o JSON estruturado completo não seja truncado.
+### 🏅 Pontuação
 
-## Qualidade
+Cada um dos quatro campos da teoria (culpado, motivo, método e local) vale até **25 pontos**:
+
+- **+10** pela conclusão correta;
+- **+15** se ela estiver sustentada por fontes relevantes e não refutadas.
+
+Fontes irrelevantes não somam pontos e marcar tudo não ajuda.
+
+| Pontos | Classificação |
+| ---: | --- |
+| 90+ | 🌟 Detetive extraordinária |
+| 70+ | 🔎 Boa detetive |
+| 40+ | 🧩 Investigação promissora |
+| < 40 | ❔ Caso inconclusivo |
+
+## 🧠 A regra de ouro: o World State
+
+Antes da investigação começar, cada caso ganha um **World State** imutável: vítima,
+culpado, motivo, método, local, linha do tempo, evidências, álibis, segredos e mentiras.
+
+```json
+{
+  "victim": "Ricardo Almeida",
+  "culprit": "Clara Almeida",
+  "motive": "herança",
+  "crimeLocation": "biblioteca",
+  "weapon": "estatueta"
+}
+```
+
+> **A IA interpreta o mundo. Ela não redefine a realidade do caso.**
+
+- Suspeitos só sabem o que presenciaram e não conhecem segredos de terceiros.
+- Mentiras existem apenas se estiverem previstas no estado do caso.
+- Fatos protegidos só são revelados por provas ou confrontos, nunca por pressão.
+- O que a IA afirma é verificado antes de ser registrado como admissão.
+
+## ⚙️ Geração procedural validada
+
+```text
+          ┌──────────────────────────┐
+          │  Sabiá-4 gera World State │◀──────────────┐
+          └────────────┬─────────────┘               │
+                       ▼                             │ feedback
+   template ─▶ consistência ─▶ solucionabilidade ─▶ condições de revelação
+                       │                             │
+                  ✅ aprovado                   ❌ rejeitado (até 3 tentativas)
+                       ▼
+               caso publicado
+```
+
+Um caso só é publicado quando passa por todos os validadores em
+[`src/domain/validation`](src/domain/validation). Se falhar, os motivos voltam ao modelo
+como feedback, em até três tentativas, e cada tentativa fica auditada no banco.
+
+## 🧰 Stack
+
+| Camada | Tecnologia |
+| --- | --- |
+| App | Next.js 16 (App Router), React 19, TypeScript |
+| Dados | PostgreSQL + Drizzle ORM |
+| Autenticação | Better Auth (Google) + modo convidado com cookie assinado (HMAC) |
+| IA | Maritaca AI: `sabiazinho-4` nos diálogos, `sabia-4-thinking` na geração de casos |
+| Validação | Zod |
+| Ícones | Lucide |
+| Testes | Vitest (unitários e contratos) + Playwright (e2e) |
+
+## 🚀 Rodando localmente
+
+**Pré-requisitos:** Node.js 22+, pnpm e um PostgreSQL acessível.
 
 ```bash
-npm run lint
-npm run typecheck
-npm run test
-npm run build
+pnpm install
 ```
+
+```bash
+cp .env.example .env
+```
+
+```bash
+pnpm db:migrate
+```
+
+```bash
+pnpm dev
+```
+
+Abra <http://localhost:3000> e clique em **Novo caso**. Dá para jogar sem conta;
+o login serve para salvar e recuperar investigações.
+
+### 🔐 Variáveis de ambiente
+
+| Variável | Para que serve |
+| --- | --- |
+| `DATABASE_URL` | Banco PostgreSQL da aplicação |
+| `TEST_DATABASE_URL` | Banco **exclusivo** para testes |
+| `BETTER_AUTH_SECRET` | Segredo com pelo menos 32 caracteres (também assina o modo convidado) |
+| `BETTER_AUTH_URL` | URL pública do app, ex.: `http://localhost:3000` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Login com Google |
+| `MARITACA_API_KEY` | Chave da API Maritaca |
+| `MARITACA_MODEL` | Modelo dos diálogos (padrão `sabiazinho-4`) |
+| `MARITACA_PROCEDURAL_MODEL` | Modelo de geração de casos (padrão `sabia-4-thinking`) |
+| `CASE_GENERATION_HOURLY_LIMIT` | Limite de casos gerados por hora |
+| `DIALOGUE_HOURLY_LIMIT` | Limite de mensagens de diálogo por hora |
+
+> [!IMPORTANT]
+> A suíte de testes **se recusa** a usar `DATABASE_URL` implicitamente, para evitar
+> alterações acidentais em dados de desenvolvimento ou produção. Aponte
+> `TEST_DATABASE_URL` para um banco separado (ex.: `detetive_test`).
+
+> [!NOTE]
+> Cada geração de caso faz no máximo três chamadas ao `sabia-4-thinking`, cada uma com
+> timeout abaixo de um minuto (limite global de três minutos) e até 8.000 tokens de
+> saída, para que o JSON estruturado completo não seja truncado.
+
+## ✅ Qualidade
+
+```bash
+pnpm lint
+```
+
+```bash
+pnpm typecheck
+```
+
+```bash
+pnpm test
+```
+
+```bash
+pnpm test:e2e
+```
+
+```bash
+pnpm build
+```
+
+## 🗂️ Estrutura
+
+```text
+src/
+├── app/              # Páginas (home, casos, login, estatísticas) e rotas de API
+│   └── api/
+│       ├── cases/generate                     # gera um novo caso procedural
+│       └── investigations/[id]/
+│           ├── hotspots/[hotspotId]/discover  # descobre evidências na cena
+│           ├── suspects/[suspectId]/dialogue  # interrogatório com IA
+│           ├── notebook | save | theory       # caderno, progresso e teoria final
+├── components/       # UI de investigação (cena, interrogatório, caderno, teoria)
+├── domain/           # Regras puras: caso, diálogo, confronto, teoria, validadores
+├── server/           # IA (gateways Maritaca), repositórios, auth, rate limit, logs
+├── db/               # Schema Drizzle e cliente
+└── styles/           # Design tokens e estilos
+drizzle/              # Migrações SQL
+docs/                 # PRD, design system e revisões de gameplay
+specs/                # Especificações (Spec Kit) de cada feature
+tests/                # Unitários, contratos e fixtures
+```
+
+## 📚 Documentação
+
+- [PRD do produto](docs/prd-detetive-procedural.md)
+- [Design system](docs/design-system-detetive-procedural.md)
+- [Revisão final da jogabilidade](docs/gameplay-final-review.md)
+- [Auditoria de layout](docs/auditoria-layout.md)
+- Specs: [001 · Caso jogável](specs/001-caso-jogavel/spec.md) ·
+  [002 · Casos procedurais](specs/002-casos-procedurais/spec.md)
+
+---
+
+<div align="center">
+<sub>Feito com café, lupa e muitos JSON Schemas. ☕🔎</sub>
+</div>
