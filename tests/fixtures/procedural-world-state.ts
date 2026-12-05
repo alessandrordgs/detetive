@@ -22,20 +22,7 @@ export const validProceduralWorldState: ProceduralWorldState = {
     ...evidence,
     compatibleMethodCategories: evidence.id === "evidence_bronze" ? ["blunt-force" as const] : [],
   })),
-  theoryOptions: {
-    motive: [
-      ...firstCaseWorldState.theoryOptions.motive,
-      { value: "vingança profissional", label: "Vingança profissional", requires: [["fact_marcos_argument"]] },
-    ],
-    method: [
-      ...firstCaseWorldState.theoryOptions.method,
-      { value: "veneno", label: "Veneno", requires: [["evidence_hotel_log"]] },
-    ],
-    crimeLocation: [
-      ...firstCaseWorldState.theoryOptions.crimeLocation,
-      { value: "saguão", label: "Saguão", requires: [["fact_helena_lobby"]] },
-    ],
-  },
+  theoryOptions: firstCaseWorldState.theoryOptions,
   secrets: [
     { id: "secret_will", suspectId: "suspect_helena_dias", statement: "Ricardo pretendia alterar o testamento.", revealedByFactIds: ["fact_helena_will"] },
   ],

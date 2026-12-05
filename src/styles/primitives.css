@@ -419,3 +419,42 @@ textarea.control {
 .dialog__close:hover {
   color: var(--paper);
 }
+
+/* Desktop sidebar navigation, shared by the investigation shell. */
+.editorial-sidebar {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .editorial-sidebar {
+    display: grid;
+    align-content: start;
+    gap: var(--s2);
+    border-right: 1px solid var(--line);
+  }
+
+  .editorial-sidebar .eyebrow {
+    padding: 0 var(--s4) var(--s3);
+  }
+
+  .editorial-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    min-height: var(--control);
+    padding-left: var(--s4);
+    border-left: 3px solid transparent;
+    color: var(--paper-muted);
+  }
+
+  .editorial-nav:hover {
+    color: var(--paper);
+    background: var(--tint-paper);
+  }
+
+  .editorial-nav.active {
+    border-left-color: var(--red);
+    background: var(--tint-red);
+    color: var(--paper);
+  }
+}

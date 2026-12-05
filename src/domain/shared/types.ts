@@ -8,7 +8,7 @@ export type TimelineEventKind = "crime" | "movement" | "observation" | "alibi" |
 export type FactDisclosure = "open" | "guarded" | "hidden";
 export type TheorySource = { type: "evidence" | "dialogue"; id: string };
 export type TheorySupport = Record<SolutionTheoryField, TheorySource[]>;
-export type TheoryAssessment = Record<SolutionTheoryField, { correct: boolean; supported: boolean; refuted: boolean; confronted: boolean; relevantSources: number; irrelevantSources: number }>;
+export type TheoryAssessment = Record<SolutionTheoryField, { correct: boolean; supported: boolean; refuted: boolean; confronted: boolean; relevantSources: number; irrelevantSources: number; coveredSupport?: number; requiredSupport?: number; points?: number; maxPoints?: number }>;
 
 export type CaseFact = {
   id: string;

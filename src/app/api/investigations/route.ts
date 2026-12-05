@@ -3,7 +3,7 @@ import { getAuthenticatedUserId, getViewerContext } from "@/server/auth/authoriz
 import { attachGuestCapability, createGuestCapability } from "@/server/auth/guest-capability";
 import { investigationIdSchema } from "@/lib/validation";
 import { errorResponse, HttpError } from "@/server/http/errors";
-import { createGuestInvestigation, getInvestigationForViewer, getLatestInvestigationForUser } from "@/server/investigations/investigation-repository";
+import { createGuestInvestigation, getInvestigationForViewer, getLatestInvestigationForUser, listInvestigationHistory } from "@/server/investigations/investigation-repository";
 
 export async function POST() {
   try {
@@ -22,6 +22,10 @@ export async function POST() {
 export async function GET(request: Request) {
   try {
     const searchParams = new URL(request.url).searchParams;
+    if (searchParams.get("history") === "true") {
+      const viewer = await getViewerContext();
+      return NextResponse.json({ signedIn: Boolean(viewer.userId), investigations: await listInvestigationHistory(viewer) });
+    }
     if (searchParams.get("active") === "true") {
       const userId = await getAuthenticatedUserId();
       if (!userId) return NextResponse.json({ investigation: null });

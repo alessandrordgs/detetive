@@ -18,9 +18,29 @@ describe("grounded theory", () => {
   it("adicionar tudo não melhora a pontuação", () => {
     const indiscriminate = { ...input, support: { ...support, culprit: [...support.culprit, { type: "evidence" as const, id: "unrelated" }] } };
     const result = evaluateGroundedTheory(world, indiscriminate, testimonies);
-    expect(result.score).toBe(85);
+    // Culprit: 16 + 24 × (2 covered − 1 unrelated) / 2 = 28; other fields full (60).
+    expect(result.score).toBe(88);
     expect(result.assessment.culprit.irrelevantSources).toBe(1);
     expect(result.assessment.culprit.supported).toBe(false);
+  });
+  it("credita sustentação parcial de forma proporcional", () => {
+    const partial = { ...input, support: { ...support, culprit: [{ type: "evidence" as const, id: "proof" }] } };
+    const result = evaluateGroundedTheory(world, partial, testimonies);
+    expect(result.assessment.culprit.points).toBe(28);
+    expect(result.score).toBe(88);
+  });
+  it("anexar tudo não compensa", () => {
+    const flood = Array.from({ length: 6 }, (_, index) => ({ type: "evidence" as const, id: `noise-${index}` }));
+    const result = evaluateGroundedTheory(world, { ...input, support: { ...support, culprit: [...support.culprit, ...flood] } }, testimonies);
+    expect(result.assessment.culprit.points).toBe(16);
+  });
+  it("o culpado pesa tanto quanto as outras três conclusões juntas", () => {
+    const onlyCulprit = { ...input, motive: "outro", method: "outro", crimeLocation: "outro" };
+    expect(evaluateGroundedTheory(world, onlyCulprit, testimonies).score).toBe(40);
+  });
+  it("reconstrói a solução sem concordância fixa de gênero ou artigo", () => {
+    const text = evaluateGroundedTheory(world, input, testimonies).reconstruction;
+    expect(text).toBe("Clara Almeida matou Ricardo Almeida. Motivo: Herança. Método: Estatueta de bronze. Local do crime: Biblioteca.");
   });
   it("uma fonte refutadora impede sustentação", () => {
     const refuted = { ...world, solutionGraph: world.solutionGraph.map((node) => ({ ...node, refutationIds: ["proof"] })) };

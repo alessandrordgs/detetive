@@ -1,48 +1,69 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BookOpenText, MapPin, MessagesSquare, Scale } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { BookOpenText, FileText, MapPin, MessagesSquare, Scale } from "lucide-react";
+import { useInvestigation, type CaseStep } from "@/components/investigation/investigation-context";
 
 const steps = [
-  { id: "cena-do-crime", label: "Cena", icon: MapPin },
-  { id: "depoimentos", label: "Depoimentos", icon: MessagesSquare },
-  { id: "caderno", label: "Caderno", icon: BookOpenText },
-  { id: "teoria", label: "Teoria", icon: Scale },
+  { segment: "", label: "Resumo", icon: FileText, mobile: false },
+  { segment: "scene", label: "Cena", icon: MapPin, mobile: true },
+  { segment: "suspects", label: "Depoimentos", icon: MessagesSquare, mobile: true },
+  { segment: "notebook", label: "Caderno", icon: BookOpenText, mobile: true },
+  { segment: "theory", label: "Teoria", icon: Scale, mobile: true },
 ] as const;
 
+function useActiveSegment() {
+  const pathname = usePathname();
+  const { basePath } = useInvestigation();
+  const rest = pathname.startsWith(basePath) ? pathname.slice(basePath.length) : "";
+  return rest.split("/").filter(Boolean)[0] ?? "";
+}
+
+/** Bottom navigation, mobile and tablet only. */
 export function CaseNav() {
-  const [activeId, setActiveId] = useState<string>(steps[0].id);
-
-  useEffect(() => {
-    const targets = steps
-      .map(({ id }) => document.getElementById(id))
-      .filter((target): target is HTMLElement => target !== null);
-
-    if (targets.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-
-        if (visible[0]) setActiveId(visible[0].target.id);
-      },
-      { rootMargin: "-72px 0px -55% 0px" },
-    );
-
-    targets.forEach((target) => observer.observe(target));
-    return () => observer.disconnect();
-  }, []);
+  const { path } = useInvestigation();
+  const active = useActiveSegment();
 
   return (
     <nav className="mobile-nav" aria-label="Etapas da investigação">
-      {steps.map(({ id, label, icon: Icon }) => (
-        <a className={id === activeId ? "mobile-nav-item active" : "mobile-nav-item"} href={`#${id}`} key={id} aria-current={id === activeId ? "true" : undefined}>
+      {steps.filter((step) => step.mobile).map(({ segment, label, icon: Icon }) => (
+        <Link className={segment === active ? "mobile-nav-item active" : "mobile-nav-item"} href={path(segment as CaseStep)} key={segment} aria-current={segment === active ? "page" : undefined}>
           <Icon size={19} aria-hidden="true" />
           <span>{label}</span>
-        </a>
+        </Link>
       ))}
     </nav>
+  );
+}
+
+/** Sidebar with every step and the case ledger, desktop only. */
+export function CaseSidebar() {
+  const { path, investigation } = useInvestigation();
+  const active = useActiveSegment();
+
+  const ledger = [
+    { label: "Pontos examinados", value: `${investigation.examinedHotspotIds.length}/${investigation.case.hotspots.length}` },
+    { label: "Evidências", value: String(investigation.discoveredEvidence.length) },
+    { label: "Perguntas", value: String(investigation.dialogues.length) },
+    { label: "Registros", value: String(investigation.notebook.length) },
+  ];
+
+  return (
+    <aside className="editorial-sidebar case-sidebar" aria-label="Etapas da investigação">
+      <p className="eyebrow">Etapas</p>
+      <nav className="case-sidebar__steps">
+        {steps.map(({ segment, label, icon: Icon }) => (
+          <Link className={segment === active ? "editorial-nav active" : "editorial-nav"} href={path(segment as CaseStep)} key={segment || "resumo"} aria-current={segment === active ? "page" : undefined}>
+            <Icon size={18} aria-hidden="true" /><span>{label}</span>
+          </Link>
+        ))}
+      </nav>
+      <dl className="case-ledger">
+        {ledger.map(({ label, value }) => (
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+        ))}
+      </dl>
+    </aside>
   );
 }

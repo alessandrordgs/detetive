@@ -1,4 +1,6 @@
 import type { CaseWorldState } from "@/domain/shared/types";
+import { classify } from "./grounded-theory-evaluator";
+import { buildReconstruction } from "./reconstruction";
 
 type TheoryInput = {
   suspectId: string;
@@ -35,14 +37,13 @@ export function evaluateTheory(worldState: CaseWorldState, theory: TheoryInput) 
   score = Math.min(100, score + evidenceScore);
   if (evidenceScore > 0) correctFields.push("evidências");
 
-  const classification = score >= 90 ? "Detetive extraordinária" : score >= 70 ? "Boa detetive" : score >= 40 ? "Investigação promissora" : "Caso inconclusivo";
-  const culprit = worldState.suspects.find((suspect) => suspect.id === worldState.culpritId);
+  const classification = classify(score);
 
   return {
     score,
     correctFields,
     decisiveEvidenceIds: selectedDecisiveEvidence,
     classification,
-    reconstruction: `${culprit?.name} matou ${worldState.victim.name} na ${worldState.crimeLocation} com ${worldState.method}, motivada por ${worldState.motive}.`,
+    reconstruction: buildReconstruction(worldState),
   };
 }

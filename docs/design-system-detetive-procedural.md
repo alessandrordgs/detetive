@@ -45,7 +45,9 @@ Usar fontes disponíveis no dispositivo.
 ### Desktop
 
 1. A aplicação usa toda a largura da viewport.
-2. A home tem sidebar de 192px, painel textual e painel cartográfico.
+2. A home tem barra superior com navegação, hero com painel textual e painel cartográfico
+   com ficha de ocorrência, faixa de etapas e bloco de princípio. A investigação tem sidebar
+   de 192px com as etapas do caso.
 3. Não existe bottom navigation em desktop.
 4. Textos longos mantêm largura máxima de leitura entre 580px e 650px.
 5. O espaço vazio precisa conter estrutura: grade, mapa, divisória, índice ou metadados.

@@ -618,3 +618,78 @@ Gates: typecheck limpo, eslint limpo, 13 de 13 testes.
 2. O validador de solucionabilidade do §28 não existe. O de consistência do §27 agora existe
    em embrião.
 3. Gateway sem retry e resultado da teoria que não volta ao recarregar a investigação.
+
+---
+
+# Execução da fase 3 e redesenho da home
+
+**Data**: 2026-12-04
+
+## Investigação em rotas
+
+A investigação deixou de ser uma página única de rolagem. Agora são cinco rotas sob um
+layout compartilhado em `src/app/cases/[investigationId]/layout.tsx`:
+
+| Rota | Conteúdo |
+|---|---|
+| `/cases/:id` | Resumo: briefing, vítima, local, pessoas no local e próximo passo |
+| `/cases/:id/scene` | Cena do crime e evidências |
+| `/cases/:id/suspects` | Interrogatório; no desktop, o caderno fica ao lado |
+| `/cases/:id/notebook` | Caderno e índice de evidências registradas |
+| `/cases/:id/theory` | Teoria e resultado |
+
+1. O layout busca a investigação uma vez e a entrega por contexto
+   (`src/components/investigation/investigation-context.tsx`), junto com `refreshInvestigation`
+   e as provas selecionadas para apresentar. "Apresentar ao suspeito" na cena guarda a prova
+   e navega para `/suspects`, onde ela já aparece marcada.
+2. Mobile e tablet: bottom navigation com Cena, Depoimentos, Caderno e Teoria, com estado
+   ativo pela rota (`usePathname`), não mais por `IntersectionObserver`. O resumo é acessado
+   pelo título do caso no cabeçalho.
+3. Desktop: sidebar de 192px com as cinco etapas e um registro do caso (pontos examinados,
+   evidências, perguntas e registros), o que dá estrutura ao espaço vazio, como pede o
+   design system. Não há bottom navigation em desktop.
+4. Os caminhos usam `casePath()`, que devolve `Route` para respeitar `typedRoutes`.
+5. Altura medida a 390px: a teoria tem 1342px, contra cerca de 3800px da página única.
+   Sem rolagem horizontal.
+6. O botão do Google, ao salvar, volta para a rota atual da investigação, não para o resumo.
+
+## Correções encontradas na verificação
+
+1. O fieldset "Apresentar provas" do interrogatório, adicionado no gameplay v2, estava sem
+   estilo e exibia a borda nativa do navegador. Passou a usar `choice-set` e `choice`, e o
+   aviso de confronto ganhou faixa em vermelho queimado.
+2. `.theory-fields` é um `fieldset` e também exibia a borda nativa. A borda foi zerada.
+3. No caderno ao lado do interrogatório, os controles em linha sobrepunham "Contradição" ao
+   botão "Adicionar". Nessa coluna eles ficam empilhados.
+4. A 390px, o título do caso no cabeçalho era reduzido a "O...". O botão passou a mostrar
+   só "Salvar" abaixo de 768px.
+
+## Home
+
+Redesenhada em `src/app/page.tsx` e `src/styles/home.css`:
+
+1. A navegação desktop saiu da sidebar e foi para a barra superior (Arquivo e Desempenho),
+   liberando o hero. O mobile mantém a bottom navigation.
+2. Hero em duas colunas: título de 168px com ponto em vermelho queimado, frase de destaque,
+   descrição curta e ações. Ao lado, o mapa ganhou marcas de corte, rota tracejada animada
+   e pulso no ponto focal, com uma ficha de ocorrência em papel sobreposta, com o culpado
+   tarjado e o carimbo "Confidencial".
+3. Faixa "Como funciona" com os quatro movimentos (examinar, interrogar, confrontar, acusar).
+4. Bloco com o princípio "A IA interpreta o mundo" e rodapé.
+5. Animações de entrada, rota e pulso são cobertas pelo bloco `prefers-reduced-motion`.
+   Não há gradientes, desfoque, imagens nem fontes remotas.
+6. As regras `.editorial-sidebar` e `.editorial-nav` foram para `primitives.css`, porque
+   agora só a investigação as usa.
+
+## Verificação
+
+`pnpm typecheck`, `pnpm lint`, `pnpm test` (82 testes em 24 arquivos) e `pnpm build`.
+Capturas em 1440x900 e 390x844 da home, do resumo, da cena, do interrogatório e da teoria.
+
+## Itens anteriores já resolvidos
+
+1. Resultado da teoria ao recarregar: `getInvestigationForViewer` devolve `theoryDraft` e
+   `result`, e `TheoryForm` recebe `initialResult`.
+2. Retry no gateway de diálogo: `generateGroundedDialogueReply` faz até duas tentativas.
+3. Validador de solucionabilidade: `src/domain/validation/solvability-validator.ts`.
+4. Botão de teoria desabilitado sem explicação: exibe "Ainda falta definir ...".

@@ -13,7 +13,7 @@ export function SaveInvestigationButton({ investigationId, isGuest }: { investig
     const response = await fetch(`/api/investigations/${investigationId}/save`, { method: "POST" });
     if (response.status === 401) {
       localStorage.setItem("detetive.pending-save", investigationId);
-      await authClient.signIn.social({ provider: "google", callbackURL: `/cases/${investigationId}` });
+      await authClient.signIn.social({ provider: "google", callbackURL: window.location.pathname.startsWith(`/cases/${investigationId}`) ? window.location.pathname : `/cases/${investigationId}` });
       return;
     }
     if (!response.ok) {
@@ -46,13 +46,13 @@ export function SaveInvestigationButton({ investigationId, isGuest }: { investig
   }, [investigationId, session]);
 
   if (!isGuest || state === "saved") {
-    return <span className="investigation-saved"><BookmarkCheck size={17} aria-hidden="true" /> Investigação salva</span>;
+    return <span className="investigation-saved"><BookmarkCheck size={17} aria-hidden="true" /> <span className="wide-only">Investigação </span>salva</span>;
   }
 
   return (
     <button className="btn btn--ghost" disabled={state === "saving"} onClick={save}>
       <BookmarkCheck size={17} aria-hidden="true" />
-      {state === "saving" ? "Salvando..." : state === "error" ? "Tentar novamente" : "Salvar investigação"}
+      {state === "saving" ? "Salvando..." : state === "error" ? "Tentar novamente" : <>Salvar<span className="wide-only"> investigação</span></>}
     </button>
   );
 }

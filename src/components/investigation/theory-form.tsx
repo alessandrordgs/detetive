@@ -1,14 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { LockKeyhole } from "lucide-react";
+import { FolderOpen, LockKeyhole } from "lucide-react";
+import { NewCaseButton } from "@/components/investigation/new-case-button";
 import type { SolutionTheoryField, TheoryAssessment, TheorySupport } from "@/domain/shared/types";
 
 type TheoryOption = { value: string; label: string };
 type Evidence = { id: string; name: string };
 export type Result = { score: number; correctFields: string[]; decisiveEvidenceIds: string[]; classification: string; reconstruction: string; assessment?: TheoryAssessment | null };
+export type InvestigationTally = { questions: number; factQuestions: number; evidenceFound: number; evidenceTotal: number };
 export type TheoryDraft = { suspectId?: string; motive?: string; method?: string; crimeLocation?: string; evidenceIds?: string[]; explanation?: string; support?: TheorySupport };
 const fieldLabels: Record<SolutionTheoryField, string> = { culprit: "Culpado", motive: "Motivo", method: "Método", crimeLocation: "Local" };
+
+function excerpt(text: string, limit = 110) {
+  return text.length <= limit ? text : `${text.slice(0, limit).trimEnd()}…`;
+}
 
 function OptionGroup({ label, name, options, value, onChange, lockedMessage }: { label: string; name: string; options: TheoryOption[]; value: string; onChange: (value: string) => void; lockedMessage: string }) {
   if (options.length === 0) {
@@ -33,7 +40,7 @@ function OptionGroup({ label, name, options, value, onChange, lockedMessage }: {
   );
 }
 
-export function TheoryForm({ investigationId, options, evidence, dialogues = [], gameplayVersion = 1, initialDraft, initialResult, closed = false, onResolved }: { investigationId: string; options: { suspects: TheoryOption[]; motives: TheoryOption[]; methods: TheoryOption[]; crimeLocations: TheoryOption[] }; evidence: Evidence[]; dialogues?: { id: string; answer: string; speaker: string }[]; gameplayVersion?: number; initialDraft?: TheoryDraft | null; initialResult?: Result | null; closed?: boolean; onResolved: () => Promise<void> }) {
+export function TheoryForm({ investigationId, options, evidence, dialogues = [], gameplayVersion = 1, initialDraft, initialResult, closed = false, onResolved, tally }: { investigationId: string; options: { suspects: TheoryOption[]; motives: TheoryOption[]; methods: TheoryOption[]; crimeLocations: TheoryOption[] }; evidence: Evidence[]; dialogues?: { id: string; answer: string; speaker: string }[]; gameplayVersion?: number; initialDraft?: TheoryDraft | null; initialResult?: Result | null; closed?: boolean; onResolved: () => Promise<void>; tally?: InvestigationTally }) {
   const [suspectId, setSuspectId] = useState(initialDraft?.suspectId ?? "");
   const [motive, setMotive] = useState(initialDraft?.motive ?? "");
   const [method, setMethod] = useState(initialDraft?.method ?? "");
@@ -41,7 +48,12 @@ export function TheoryForm({ investigationId, options, evidence, dialogues = [],
   const [evidenceIds, setEvidenceIds] = useState<string[]>(initialDraft?.evidenceIds ?? []);
   const [localResult, setResult] = useState<Result | null>(null);
   const result = localResult ?? initialResult;
-  const [support, setSupport] = useState<TheorySupport>(initialDraft?.support ?? { culprit: [], motive: [], method: [], crimeLocation: [] });
+  const [support, setSupport] = useState<TheorySupport>(() => {
+    const draft = initialDraft?.support ?? { culprit: [], motive: [], method: [], crimeLocation: [] };
+    // Older drafts may reference testimony that is no longer offered as a source.
+    const visible = (source: { type: string; id: string }) => source.type === "evidence" ? evidence.some((item) => item.id === source.id) : dialogues.some((turn) => turn.id === source.id);
+    return Object.fromEntries(Object.entries(draft).map(([field, sources]) => [field, sources.filter(visible)])) as TheorySupport;
+  });
   const [explanation, setExplanation] = useState(initialDraft?.explanation ?? "");
   const [saved, setSaved] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -109,10 +121,19 @@ export function TheoryForm({ investigationId, options, evidence, dialogues = [],
           <h3>{result.classification}</h3>
           <p className="lead">{result.reconstruction}</p>
           <p className="theory-hits">Acertos: {result.correctFields.join(", ") || "nenhum"}</p>
-          {result.assessment && <dl>{(Object.keys(fieldLabels) as SolutionTheoryField[]).map((field) => {
+          {result.assessment && <dl className="theory-breakdown">{(Object.keys(fieldLabels) as SolutionTheoryField[]).map((field) => {
             const item = result.assessment![field];
-            return <div key={field}><dt>{fieldLabels[field]}</dt><dd>{item.correct ? "Conclusão correta" : "Conclusão incorreta"} · {item.supported ? "sustentação completa" : item.refuted ? "refutada pelas fontes anexadas" : "sustentação insuficiente"}{item.confronted && " · inclui contradição comprovada"}{item.irrelevantSources > 0 && ` · ${item.irrelevantSources} fonte(s) sem relação de suporte`}</dd></div>;
+            const support = item.requiredSupport ? `${item.coveredSupport ?? 0} de ${item.requiredSupport} provas-chave` : null;
+            return <div key={field}>
+              <dt>{fieldLabels[field]}{item.maxPoints !== undefined && <span>{item.points ?? 0}/{item.maxPoints}</span>}</dt>
+              <dd>{item.correct ? "Conclusão correta" : "Conclusão incorreta"}{item.correct && ` · ${item.supported ? "sustentação completa" : item.refuted ? "refutada pelas fontes anexadas" : support ?? "sustentação insuficiente"}`}{item.confronted && " · inclui contradição comprovada"}{item.irrelevantSources > 0 && ` · ${item.irrelevantSources} fonte(s) sem relação, descontadas`}</dd>
+            </div>;
           })}</dl>}
+          {tally && <p className="theory-tally">{tally.questions} {tally.questions === 1 ? "pergunta" : "perguntas"}, {tally.factQuestions} com fato novo · {tally.evidenceFound} de {tally.evidenceTotal} pontos da cena examinados</p>}
+          <div className="theory-next">
+            <NewCaseButton label="Abrir próximo caso" className="btn btn--primary btn--tall" />
+            <Link className="btn btn--ghost btn--tall" href="/cases"><FolderOpen size={18} aria-hidden="true" /> Ver arquivo</Link>
+          </div>
         </div>
       ) : (
         <div className="section-box">
@@ -125,8 +146,8 @@ export function TheoryForm({ investigationId, options, evidence, dialogues = [],
 
             {versionTwo ? (Object.keys(fieldLabels) as SolutionTheoryField[]).map((field) => <fieldset className="choice-set" key={field}>
               <legend>Fontes — {fieldLabels[field]}</legend>
-              <p className="field__hint">Vincule as provas e falas que sustentam esta conclusão. Até oito fontes.</p>
-              {[...evidence.map((item) => ({ type: "evidence" as const, id: item.id, label: item.name })), ...dialogues.map((turn) => ({ type: "dialogue" as const, id: turn.id, label: `${turn.speaker}: “${turn.answer}”` }))].map((source) => {
+              <p className="field__hint">Cada fonte certa soma; cada fonte sem relação desconta. Até oito.</p>
+              {[...evidence.map((item) => ({ type: "evidence" as const, id: item.id, label: item.name })), ...dialogues.map((turn) => ({ type: "dialogue" as const, id: turn.id, label: `${turn.speaker}: “${excerpt(turn.answer)}”` }))].map((source) => {
                 const checked = support[field].some((item) => item.type === source.type && item.id === source.id);
                 return <label className="choice" key={`${source.type}:${source.id}`}><input type="checkbox" checked={checked} disabled={!checked && support[field].length >= 8} onChange={() => setSupport((current) => ({ ...current, [field]: checked ? current[field].filter((item) => item.type !== source.type || item.id !== source.id) : [...current[field], { type: source.type, id: source.id }] }))} />{source.label}</label>;
               })}

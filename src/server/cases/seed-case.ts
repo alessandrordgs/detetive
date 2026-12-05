@@ -38,7 +38,7 @@ export async function seedFirstCase() {
 
   if (existingCase) {
     const storedState = existingCase.worldState as Partial<typeof firstCaseWorldState>;
-    const isCurrentShape = Boolean(storedState.facts && storedState.theoryOptions && storedState.hotspots);
+    const isCurrentShape = Boolean(storedState.facts && storedState.hotspots && storedState.theoryOptions?.motive && storedState.theoryOptions.motive.length > 1);
     if (isCurrentShape) return existingCase;
 
     const [updatedCase] = await db

@@ -6,6 +6,7 @@ import { seedFirstCase } from "@/server/cases/seed-case";
 import { HttpError } from "@/server/http/errors";
 import { getTheoryOptions } from "@/domain/theory/theory-options";
 import { assertCanAccessInvestigation, type ViewerContext } from "@/server/auth/authorization";
+import { hasGuestCapability } from "@/server/auth/guest-capability";
 
 const sceneTitles: Record<string, string> = {
   library: "A biblioteca",
@@ -62,9 +63,12 @@ export async function getInvestigationForViewer(investigationId: string, viewer:
     isGuest: record.investigation.userId === null,
     discoveredEvidenceIds: record.investigation.discoveredEvidenceIds,
     examinedHotspotIds: record.investigation.unlockedHotspotIds,
-    discoveredEvidence: discoveredEvidence.map((evidence) => ({ ...evidence, origin: record.case.worldState.hotspots.find((hotspot) => hotspot.evidenceId === evidence.id)?.label ?? "Cena do crime" })),
+    discoveredEvidence: discoveredEvidence.map((evidence) => {
+      const hotspot = record.case.worldState.hotspots.find((item) => item.evidenceId === evidence.id);
+      return { ...evidence, origin: hotspot?.label ?? "Cena do crime", hotspotId: hotspot?.id ?? null };
+    }),
     notebook,
-    dialogues: dialogueHistory.reverse().map(({ id, suspectId, question, answer, presentedEvidenceIds, confrontedDialogueId, responseStyle, confrontedLieIds }) => ({ id, suspectId, question, answer, presentedEvidenceIds, confrontedDialogueId, responseStyle, confrontationProven: confrontedLieIds.length > 0 })),
+    dialogues: dialogueHistory.reverse().map(({ id, suspectId, question, answer, presentedEvidenceIds, confrontedDialogueId, responseStyle, confrontedLieIds, revealedFactIds: turnFactIds }) => ({ id, suspectId, question, answer, presentedEvidenceIds, confrontedDialogueId, responseStyle, confrontationProven: confrontedLieIds.length > 0, revealedFact: turnFactIds.length > 0 })),
     theoryOptions: getTheoryOptions(record.case.worldState, record.investigation.discoveredEvidenceIds, revealedFactIds),
     case: {
       id: record.case.id,
@@ -187,4 +191,52 @@ export async function getLatestInvestigationForUser(userId: string) {
     orderBy: desc(investigations.updatedAt),
   });
   return investigation ?? null;
+}
+
+export type InvestigationHistoryItem = {
+  id: string;
+  title: string;
+  status: string;
+  startedAt: Date;
+  updatedAt: Date;
+  score: number | null;
+  classification: string | null;
+  correctFields: string[];
+};
+
+/**
+ * Investigations the viewer can open: every one of a signed-in user, or the single
+ * investigation a guest's signed cookie grants.
+ */
+export async function listInvestigationHistory(viewer: ViewerContext): Promise<InvestigationHistoryItem[]> {
+  let ownerFilter;
+  if (viewer.userId) {
+    ownerFilter = eq(investigations.userId, viewer.userId);
+  } else {
+    const separator = viewer.guestCapability?.lastIndexOf(".") ?? -1;
+    const guestInvestigationId = separator > 0 ? viewer.guestCapability!.slice(0, separator) : null;
+    if (!guestInvestigationId || !hasGuestCapability(guestInvestigationId, viewer.guestCapability)) return [];
+    ownerFilter = and(eq(investigations.id, guestInvestigationId), isNull(investigations.userId));
+  }
+
+  const rows = await db
+    .select({
+      id: investigations.id,
+      title: cases.title,
+      status: investigations.status,
+      startedAt: investigations.startedAt,
+      updatedAt: investigations.updatedAt,
+      score: results.score,
+      classification: results.classification,
+      correctFields: results.correctFields,
+    })
+    .from(investigations)
+    .innerJoin(cases, eq(investigations.caseId, cases.id))
+    .leftJoin(theories, eq(theories.investigationId, investigations.id))
+    .leftJoin(results, eq(results.theoryId, theories.id))
+    .where(and(ownerFilter, eq(cases.status, "ready")))
+    .orderBy(desc(investigations.updatedAt))
+    .limit(100);
+
+  return rows.map((row) => ({ ...row, correctFields: row.correctFields ?? [] }));
 }

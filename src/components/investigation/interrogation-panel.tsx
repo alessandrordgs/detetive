@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Send, UserRound } from "lucide-react";
 
 type Suspect = { id: string; name: string; relationship: string; alibi: string };
-type Dialogue = { id: string; suspectId: string; question: string; answer: string; presentedEvidenceIds?: string[]; confrontedDialogueId?: string | null; responseStyle?: string | null; confrontationProven?: boolean };
+type Dialogue = { id: string; suspectId: string; question: string; answer: string; presentedEvidenceIds?: string[]; confrontedDialogueId?: string | null; responseStyle?: string | null; confrontationProven?: boolean; revealedFact?: boolean };
 type Evidence = { id: string; name: string; description: string };
 
 export function InterrogationPanel({ investigationId, suspects, initialDialogues, evidence, presentedEvidenceIds, onEvidenceSelection, closed = false, onInvestigationChanged }: { investigationId: string; suspects: Suspect[]; initialDialogues: Dialogue[]; evidence: Evidence[]; presentedEvidenceIds: string[]; onEvidenceSelection: (ids: string[]) => void; closed?: boolean; onInvestigationChanged: () => Promise<void> }) {
@@ -84,11 +84,12 @@ export function InterrogationPanel({ investigationId, suspects, initialDialogues
             {currentDialogues.length === 0
               ? <p className="empty">Nenhuma pergunta feita. Comece pelo álibi.</p>
               : currentDialogues.map((dialogue) => (
-                  <div className="dialogue-turn" key={dialogue.id}>
-                    <p><strong>Você</strong>{dialogue.question}</p>
-                    <p><strong>{selectedSuspect?.name}</strong>{dialogue.answer}</p>
+                  <div className={dialogue.revealedFact ? "dialogue-turn dialogue-turn--fact" : "dialogue-turn"} key={dialogue.id}>
+                    <p className="dialogue-turn__line"><strong>Você</strong>{dialogue.question}</p>
+                    <p className="dialogue-turn__line dialogue-turn__line--answer"><strong>{selectedSuspect?.name}</strong>{dialogue.answer}</p>
                     {dialogue.presentedEvidenceIds?.map((id) => <small key={id}>Prova apresentada: {evidence.find((item) => item.id === id)?.name ?? "Evidência registrada"} </small>)}
                     {dialogue.confrontedDialogueId && <blockquote>{initialDialogues.find((turn) => turn.id === dialogue.confrontedDialogueId)?.answer}</blockquote>}
+                    {dialogue.revealedFact && <p className="tag tag--fact">Fato novo · anotado no caderno e disponível na teoria</p>}
                     {dialogue.confrontationProven && <p className="tag">Contradição comprovada pelas fontes apresentadas.</p>}
                     {!closed && <button className="btn" disabled={isSending} type="button" onClick={() => setConfrontedDialogueId(dialogue.id)}>Confrontar esta fala</button>}
                   </div>
@@ -96,13 +97,13 @@ export function InterrogationPanel({ investigationId, suspects, initialDialogues
           </div>
 
           <form className="dialogue-form" onSubmit={askQuestion}>
-            <fieldset disabled={closed || isSending}>
+            <fieldset className="choice-set evidence-attach" disabled={closed || isSending}>
               <legend>Apresentar provas (até duas)</legend>
-              {evidence.length === 0 && <p>Examine a cena para descobrir evidências.</p>}
-              {evidence.map((item) => <label className="field" key={item.id}>
-                <span><input type="checkbox" checked={presentedEvidenceIds.includes(item.id)} disabled={!presentedEvidenceIds.includes(item.id) && presentedEvidenceIds.length >= 2} onChange={(event) => onEvidenceSelection(event.target.checked ? [...presentedEvidenceIds, item.id] : presentedEvidenceIds.filter((id) => id !== item.id))} /> {item.name}</span>
+              {evidence.length === 0 && <p className="field__hint">Examine a cena para descobrir evidências.</p>}
+              {evidence.map((item) => <label className="choice" key={item.id}>
+                <input type="checkbox" checked={presentedEvidenceIds.includes(item.id)} disabled={!presentedEvidenceIds.includes(item.id) && presentedEvidenceIds.length >= 2} onChange={(event) => onEvidenceSelection(event.target.checked ? [...presentedEvidenceIds, item.id] : presentedEvidenceIds.filter((id) => id !== item.id))} />{item.name}
               </label>)}
-              {confrontedDialogueId && <div role="status"><p>Confrontando: “{currentDialogues.find((turn) => turn.id === confrontedDialogueId)?.answer}”</p><button className="btn" type="button" onClick={() => setConfrontedDialogueId(undefined)}>Remover confronto</button><p>Selecione uma prova e explique a contradição na sua pergunta.</p></div>}
+              {confrontedDialogueId && <div className="confrontation-note" role="status"><p>Confrontando: “{currentDialogues.find((turn) => turn.id === confrontedDialogueId)?.answer}”</p><button className="btn" type="button" onClick={() => setConfrontedDialogueId(undefined)}>Remover confronto</button><p>Selecione uma prova e explique a contradição na sua pergunta.</p></div>}
             </fieldset>
             <label className="field">
               <span className="sr-only">Pergunta para {selectedSuspect?.name}</span>

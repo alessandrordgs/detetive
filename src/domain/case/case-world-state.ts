@@ -64,12 +64,15 @@ export const firstCaseWorldState: CaseWorldState = deepFreeze({
   theoryOptions: {
     motive: [
       { value: "herança", label: "Herança", requires: [["evidence_will"], ["fact_clara_inheritance"], ["fact_helena_will"]] },
+      { value: "vingança profissional", label: "Vingança profissional", requires: [["fact_marcos_argument"]] },
     ],
     method: [
       { value: "estatueta de bronze", label: "Estatueta de bronze", requires: [["evidence_bronze"], ["fact_luiz_statue"]] },
+      { value: "veneno", label: "Veneno", requires: [["evidence_hotel_log"]] },
     ],
     crimeLocation: [
       { value: "biblioteca", label: "Biblioteca", requires: [["evidence_broken_clock", "evidence_bronze"]] },
+      { value: "saguão", label: "Saguão", requires: [["fact_helena_lobby"]] },
     ],
   },
 } as const);

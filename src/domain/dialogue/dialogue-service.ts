@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
-import { cases, dialogues, investigations } from "@/db/schema";
+import { cases, dialogues, investigations, notebookEntries } from "@/db/schema";
 import { assessDialoguePressure, buildDialogueContext } from "@/domain/dialogue/dialogue-context";
 import { validateDialogueReply } from "@/domain/dialogue/dialogue-validator";
 import { generateGroundedDialogueReply } from "@/server/ai/maritaca-gateway";
@@ -98,6 +98,21 @@ export async function interrogateSuspect(investigationId: string, suspectId: str
       responseStyle: generatedReply.responseStyle,
       revealedFactIds: reply.revealedFactIds,
     }).returning();
+
+    // An admission is the evidence that matters most for the theory; file it like a find.
+    const knownFactIds = new Set(investigationFacts.flatMap((turn) => turn.revealedFactIds));
+    const newFactIds = reply.revealedFactIds.filter((id) => !knownFactIds.has(id));
+    if (newFactIds.length > 0 || confrontedLieIds.length > 0) {
+      const speaker = record.worldState.suspects.find((suspect) => suspect.id === suspectId)?.name ?? "Depoimento";
+      await transaction.insert(notebookEntries).values({
+        id: crypto.randomUUID(),
+        investigationId,
+        type: confrontedLieIds.length > 0 ? "contradiction" : "note",
+        content: `${speaker}: “${reply.answer}”`,
+        relatedEntityIds: [suspectId, dialogue.id],
+        source: "system",
+      });
+    }
     return dialogue;
   });
 }
