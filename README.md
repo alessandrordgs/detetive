@@ -113,7 +113,7 @@ como feedback, em até três tentativas, e cada tentativa fica auditada no banco
 | App | Next.js 16 (App Router), React 19, TypeScript |
 | Dados | PostgreSQL + Drizzle ORM |
 | Autenticação | Better Auth (Google) + modo convidado com cookie assinado (HMAC) |
-| IA | Maritaca AI: `sabiazinho-4` nos diálogos, `sabia-4-thinking` na geração de casos |
+| IA | Maritaca AI (`sabiazinho-4`) nos interrogatórios; geração de casos via OpenRouter ou Maritaca, conforme `CASE_GENERATION_PROVIDER` |
 | Validação | Zod |
 | Ícones | Lucide |
 | Testes | Vitest (unitários e contratos) + Playwright (e2e) |
@@ -152,7 +152,12 @@ o login serve para salvar e recuperar investigações.
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Login com Google |
 | `MARITACA_API_KEY` | Chave da API Maritaca |
 | `MARITACA_MODEL` | Modelo dos diálogos (padrão `sabiazinho-4`) |
-| `MARITACA_PROCEDURAL_MODEL` | Modelo de geração de casos (padrão `sabia-4-thinking`) |
+| `MARITACA_PROCEDURAL_MODEL` | Modelo de geração na Maritaca (padrão `sabia-4-thinking`) |
+| `CASE_GENERATION_PROVIDER` | Quem gera os casos: `maritaca` (padrão) ou `openrouter` |
+| `OPENROUTER_API_KEY` | Chave do OpenRouter, obrigatória com `openrouter` |
+| `OPENROUTER_PROCEDURAL_MODEL` | Modelo de geração no OpenRouter (padrão `deepseek/deepseek-v4.1-flash`) |
+| `OPENROUTER_REASONING_EFFORT` | Esforço de raciocínio: `minimal`, `low` (padrão), `medium` ou `high` |
+| `OPENROUTER_TIMEOUT_MS` | Tempo limite por tentativa no OpenRouter (padrão 150000) |
 | `CASE_GENERATION_HOURLY_LIMIT` | Limite de casos gerados por hora |
 | `DIALOGUE_HOURLY_LIMIT` | Limite de mensagens de diálogo por hora |
 
@@ -162,9 +167,22 @@ o login serve para salvar e recuperar investigações.
 > `TEST_DATABASE_URL` para um banco separado (ex.: `detetive_test`).
 
 > [!NOTE]
-> Cada geração de caso faz no máximo três chamadas ao `sabia-4-thinking`, cada uma com
-> timeout abaixo de um minuto (limite global de três minutos) e até 8.000 tokens de
-> saída, para que o JSON estruturado completo não seja truncado.
+> Cada geração de caso faz no máximo três chamadas ao modelo configurado. Na Maritaca, cada
+> uma tem timeout abaixo de um minuto e até 8.000 tokens de saída. No OpenRouter, o timeout
+> é `OPENROUTER_TIMEOUT_MS` (150 s por padrão) e o limite é de 32.000 tokens, incluindo o
+> raciocínio, que fica contido por `OPENROUTER_REASONING_EFFORT`. No OpenRouter, a chamada exige JSON Schema
+> estrito com `provider.require_parameters`, para nunca cair num provedor que ignore o
+> schema.
+
+### 🧪 Comparar modelos de geração
+
+O script roda o pipeline completo (gateway, validadores, até três tentativas e publicação no
+`DATABASE_URL`), alternando os modelos, e salva um relatório em
+`specs/002-casos-procedurais/amostras/`. Cada execução faz chamadas pagas.
+
+```bash
+pnpm bakeoff --models deepseek/deepseek-v4.1-flash,openai/gpt-6-luna --runs 20 --interval 20
+```
 
 ## ✅ Qualidade
 

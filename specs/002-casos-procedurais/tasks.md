@@ -98,6 +98,7 @@ jogadora pode descobrir.
 - [X] T033 [P] Atualizar documentação de variáveis e operação em `.env.example` e `README.md`
 - [X] T034 Executar geração real com Sabiá 4 Thinking e registrar resultado em `specs/002-casos-procedurais/quickstart.md`
 - [ ] T035 Executar nova amostra de 20 gerações com os validadores endurecidos e relatar aceites e rejeições em `specs/002-casos-procedurais/quickstart.md`
+  - Pendente: a geração passou a aceitar OpenRouter (2026-12-04). Rodar `pnpm bakeoff --models deepseek/deepseek-v4.1-flash,openai/gpt-6-luna --runs 20` e registrar o resultado aqui e em `quickstart.md`.
 - [X] T036 Executar `npm run lint`, `npm run typecheck`, `npm run test` e `npm run build` conforme `specs/002-casos-procedurais/quickstart.md`
 
 ---
