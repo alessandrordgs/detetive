@@ -52,12 +52,20 @@ descobriu.
 
 ### 🏅 Pontuação
 
-Cada um dos quatro campos da teoria (culpado, motivo, método e local) vale até **25 pontos**:
+A teoria vale até **100 pontos**. O culpado pesa mais que os outros campos:
 
-- **+10** pela conclusão correta;
-- **+15** se ela estiver sustentada por fontes relevantes e não refutadas.
+| Campo | Conclusão correta | Sustentação | Total |
+| --- | ---: | ---: | ---: |
+| Culpado | 16 | 24 | 40 |
+| Motivo | 8 | 12 | 20 |
+| Método | 8 | 12 | 20 |
+| Local | 8 | 12 | 20 |
 
-Fontes irrelevantes não somam pontos e marcar tudo não ajuda.
+A sustentação é proporcional e só conta se a conclusão estiver certa:
+
+- cada prova-chave anexada soma a sua parte;
+- cada fonte sem relação com o campo desconta uma parte, então marcar tudo não ajuda;
+- uma fonte que refuta a conclusão zera a sustentação do campo.
 
 | Pontos | Classificação |
 | ---: | --- |
