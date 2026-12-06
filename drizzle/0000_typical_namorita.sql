@@ -1,4 +1,4 @@
-CREATE SCHEMA "detetive";
+CREATE SCHEMA IF NOT EXISTS "detetive";
 --> statement-breakpoint
 CREATE TYPE "detetive"."case_status" AS ENUM('ready', 'archived');--> statement-breakpoint
 CREATE TYPE "detetive"."evidence_category" AS ENUM('physical', 'documentary', 'testimonial', 'temporal', 'behavioral');--> statement-breakpoint

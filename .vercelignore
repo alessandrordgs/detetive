@@ -1,0 +1,8 @@
+# Local secrets and dev-only settings never go to Vercel; production values live in the
+# project's environment variables.
+.env
+.env.*
+!.env.example
+.playwright-mcp
+test-results
+playwright-report
