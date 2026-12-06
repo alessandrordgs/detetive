@@ -23,7 +23,8 @@ export type InvestigationPayload = {
   };
   discoveredEvidence: { id: string; name: string; description: string; category: string; origin?: string; hotspotId?: string | null }[];
   notebook: { id: string; type: "note" | "timeline" | "contradiction"; content: string; source: "player" | "system" }[];
-  dialogues: { id: string; suspectId: string; question: string; answer: string; revealedFact?: boolean; confrontationProven?: boolean }[];
+  dialogues: { id: string; suspectId: string; question: string; answer: string; revealedFact?: boolean; repeatedFact?: boolean; confrontationProven?: boolean; evidenceOutcome?: "contradiction" | "effect" | "none" | null }[];
+  suspectLeads?: Record<string, "more" | "hiding" | "done">;
   theoryOptions: { suspects: { value: string; label: string }[]; motives: { value: string; label: string }[]; methods: { value: string; label: string }[]; crimeLocations: { value: string; label: string }[] };
 };
 

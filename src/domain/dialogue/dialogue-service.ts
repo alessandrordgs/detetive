@@ -9,6 +9,7 @@ import { assertCanAccessInvestigation, type ViewerContext } from "@/server/auth/
 import { enforceRateLimit } from "@/server/security/rate-limit";
 import { env } from "@/lib/env";
 import { proveConfrontation } from "@/domain/dialogue/confrontation";
+import { factsShownByEvidence } from "@/domain/theory/evidence-facts";
 
 export async function interrogateSuspect(investigationId: string, suspectId: string, question: string, viewer: ViewerContext, networkSubject: string, attachments: { presentedEvidenceIds?: string[]; confrontedDialogueId?: string } = {}) {
   const [record] = await db
@@ -49,7 +50,9 @@ export async function interrogateSuspect(investigationId: string, suspectId: str
   const history = allTurns.slice(0, 6).reverse();
   const pressure = assessDialoguePressure(question, history, record.worldState.gameplayVersion !== 2);
   const investigationFacts = await db.select({ revealedFactIds: dialogues.revealedFactIds }).from(dialogues).where(eq(dialogues.investigationId, investigationId));
-  const confrontedLieIds = proveConfrontation(record.worldState, suspectId, confrontedDialogue?.statedLieIds ?? [], presentedEvidenceIds, investigationFacts.flatMap((turn) => turn.revealedFactIds));
+  // Facts that discovered evidence shows are already known, exactly as if someone had said them.
+  const shownFactIds = factsShownByEvidence(record.worldState, investigation.discoveredEvidenceIds);
+  const confrontedLieIds = proveConfrontation(record.worldState, suspectId, confrontedDialogue?.statedLieIds ?? [], presentedEvidenceIds, [...investigationFacts.flatMap((turn) => turn.revealedFactIds), ...shownFactIds]);
   const allConfrontedLieIds = [...new Set([...allTurns.flatMap((turn) => turn.confrontedLieIds), ...confrontedLieIds])];
   const profile = buildDialogueContext(record.worldState, suspectId, {
     discoveredEvidenceIds: investigation.discoveredEvidenceIds,
@@ -62,10 +65,15 @@ export async function interrogateSuspect(investigationId: string, suspectId: str
     suspect: { ...profile, isCulprit: record.worldState.culpritId === suspectId },
     allowedLies: record.worldState.gameplayVersion === 2 ? (record.worldState.lies ?? []).filter((lie) => lie.suspectId === suspectId && !allConfrontedLieIds.includes(lie.id)).map(({ id, statement }) => ({ id, statement })) : [],
     invalidatedLies: record.worldState.gameplayVersion === 2 ? (record.worldState.lies ?? []).filter((lie) => lie.suspectId === suspectId && allConfrontedLieIds.includes(lie.id)).map(({ id, statement }) => ({ id, statement })) : [],
-    caseContext: { victimName: record.worldState.victim.name, sceneTemplate: record.worldState.sceneTemplate },
+    caseContext: {
+      victimName: record.worldState.victim.name,
+      sceneTemplate: record.worldState.sceneTemplate,
+      otherPeople: record.worldState.suspects.filter((suspect) => suspect.id !== suspectId).map(({ name, relationship }) => ({ name, relationship })),
+    },
     pressure,
     question,
     history,
+    alreadyToldFactIds: [...new Set([...allTurns.flatMap((turn) => turn.revealedFactIds), ...shownFactIds])],
     presentedEvidence,
     confrontedDialogue,
   });
@@ -100,7 +108,7 @@ export async function interrogateSuspect(investigationId: string, suspectId: str
     }).returning();
 
     // An admission is the evidence that matters most for the theory; file it like a find.
-    const knownFactIds = new Set(investigationFacts.flatMap((turn) => turn.revealedFactIds));
+    const knownFactIds = new Set([...investigationFacts.flatMap((turn) => turn.revealedFactIds), ...shownFactIds]);
     const newFactIds = reply.revealedFactIds.filter((id) => !knownFactIds.has(id));
     if (newFactIds.length > 0 || confrontedLieIds.length > 0) {
       const speaker = record.worldState.suspects.find((suspect) => suspect.id === suspectId)?.name ?? "Depoimento";

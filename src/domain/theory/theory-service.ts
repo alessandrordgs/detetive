@@ -4,6 +4,7 @@ import { cases, dialogues, investigations, results, theories } from "@/db/schema
 import { evaluateTheory } from "@/domain/theory/theory-evaluator";
 import { getTheoryOptions } from "@/domain/theory/theory-options";
 import { HttpError } from "@/server/http/errors";
+import { enforceRateLimit } from "@/server/security/rate-limit";
 import { assertCanAccessInvestigation, type ViewerContext } from "@/server/auth/authorization";
 import type { TheorySupport } from "@/domain/shared/types";
 import { evaluateGroundedTheory } from "./grounded-theory-evaluator";
@@ -19,7 +20,7 @@ type TheoryInput = {
   support?: TheorySupport;
 };
 
-export async function submitTheory(investigationId: string, viewer: ViewerContext, theory: TheoryInput) {
+async function evaluateForInvestigation(investigationId: string, viewer: ViewerContext, theory: TheoryInput) {
   const [record] = await db.select({ investigation: investigations, case: cases }).from(investigations).innerJoin(cases, eq(investigations.caseId, cases.id)).where(eq(investigations.id, investigationId));
   if (!record) throw new HttpError(404, "INVESTIGATION_NOT_FOUND", "A investigação não foi encontrada.");
   if (record.case.status !== "ready") throw new HttpError(410, "CASE_ARCHIVED", "Este caso não está mais disponível para investigação.");
@@ -41,6 +42,11 @@ export async function submitTheory(investigationId: string, viewer: ViewerContex
   const evaluation = record.case.worldState.gameplayVersion === 2 && theory.support
     ? evaluateGroundedTheory(record.case.worldState, { ...theory, support: theory.support }, dialogueFacts)
     : evaluateTheory(record.case.worldState, theory);
+  return { record, evaluation };
+}
+
+export async function submitTheory(investigationId: string, viewer: ViewerContext, theory: TheoryInput) {
+  const { record, evaluation } = await evaluateForInvestigation(investigationId, viewer, theory);
   const theoryId = crypto.randomUUID();
   await db.transaction(async (transaction) => {
     const ownerCondition = record.investigation.userId
@@ -57,6 +63,31 @@ export async function submitTheory(investigationId: string, viewer: ViewerContex
   });
 
   return evaluation;
+}
+
+export const THEORY_CHECKS_PER_INVESTIGATION = 3;
+const CHECK_WINDOW_MS = 100 * 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * Partial confirmation in the spirit of Return of the Obra Dinn: the player learns how many
+ * conclusions are both right and fully supported, never which ones, and only from two up,
+ * so a single field cannot be brute-forced. Limited per investigation; nothing is saved.
+ */
+export async function checkTheory(investigationId: string, viewer: ViewerContext, theory: TheoryInput) {
+  const { record, evaluation } = await evaluateForInvestigation(investigationId, viewer, theory);
+  if (record.case.worldState.gameplayVersion !== 2 || !("assessment" in evaluation) || !evaluation.assessment) {
+    throw new HttpError(400, "CHECK_UNAVAILABLE", "A conferência não está disponível para este caso.");
+  }
+  try {
+    // The limiter aligns windows to the Unix epoch; a 100-year window keeps a single bucket
+    // (windowStart = epoch) until 2070, so the three checks never reset mid-investigation.
+    await enforceRateLimit({ scope: "theory-check", subject: investigationId, maximum: THEORY_CHECKS_PER_INVESTIGATION, windowMs: CHECK_WINDOW_MS });
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 429) throw new HttpError(429, "CHECKS_EXHAUSTED", "Você já usou todas as conferências deste caso.");
+    throw error;
+  }
+  const solid = Object.values(evaluation.assessment).filter((item) => item.correct && item.supported).length;
+  return { solid: solid >= 2 ? solid : null };
 }
 
 export async function saveTheoryDraft(investigationId: string, viewer: ViewerContext, input: unknown) {

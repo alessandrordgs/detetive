@@ -1,4 +1,5 @@
 import type { CaseWorldState, TheoryField } from "@/domain/shared/types";
+import { factsShownByEvidence } from "./evidence-facts";
 
 export type TheoryOption = { value: string; label: string };
 
@@ -13,7 +14,7 @@ const byLabel = (first: TheoryOption, second: TheoryOption) => first.label.local
  * (often the only) option, or the order the generator wrote them in, give the answer away.
  */
 export function getTheoryOptions(worldState: CaseWorldState, discoveredEvidenceIds: readonly string[], revealedFactIds: readonly string[]) {
-  const unlocked = new Set([...discoveredEvidenceIds, ...revealedFactIds]);
+  const unlocked = new Set([...discoveredEvidenceIds, ...revealedFactIds, ...factsShownByEvidence(worldState, discoveredEvidenceIds)]);
   const isUnlocked = (rule: { requires?: readonly (readonly string[])[] }) =>
     (rule.requires ?? []).some((alternative) => alternative.every((requiredId) => unlocked.has(requiredId)));
 

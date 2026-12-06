@@ -60,6 +60,8 @@ export function TheoryForm({ investigationId, options, evidence, dialogues = [],
   const versionTwo = gameplayVersion === 2;
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [check, setCheck] = useState("");
+  const [checksUsed, setChecksUsed] = useState(0);
 
   const missing = [
     suspectId ? null : "o culpado",
@@ -68,6 +70,33 @@ export function TheoryForm({ investigationId, options, evidence, dialogues = [],
     crimeLocation ? null : "o local do crime",
     versionTwo ? (Object.values(support).every((sources) => sources.length > 0) ? null : "fontes para cada conclusão") : evidenceIds.length > 0 ? null : "ao menos uma evidência",
   ].filter((field): field is string => field !== null);
+
+  const fields = Object.keys(fieldLabels) as SolutionTheoryField[];
+  const sources = [
+    ...evidence.map((item) => ({ type: "evidence" as const, id: item.id, label: item.name, speaker: "" })),
+    ...dialogues.map((turn) => ({ type: "dialogue" as const, id: turn.id, label: `“${excerpt(turn.answer)}”`, speaker: turn.speaker })),
+  ];
+
+  function toggleSupport(field: SolutionTheoryField, source: { type: "evidence" | "dialogue"; id: string }) {
+    setSaved(""); setConfirmed(false); setCheck("");
+    setSupport((current) => {
+      const on = current[field].some((item) => item.type === source.type && item.id === source.id);
+      return { ...current, [field]: on ? current[field].filter((item) => item.type !== source.type || item.id !== source.id) : [...current[field], { type: source.type, id: source.id }] };
+    });
+  }
+
+  async function checkCurrentTheory() {
+    if (isSubmitting || closed || missing.length) return;
+    setIsSubmitting(true); setError(""); setCheck("");
+    try {
+      const response = await fetch(`/api/investigations/${investigationId}/theory/check`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) });
+      const body = await response.json().catch(() => ({})) as { solid?: number | null; error?: { message?: string } };
+      if (!response.ok) { setError(body.error?.message ?? "Não foi possível conferir agora."); return; }
+      setChecksUsed((used) => used + 1);
+      setCheck(body.solid ? `${body.solid} de 4 conclusões estão certas e bem sustentadas.` : "Menos de duas conclusões estão certas e bem sustentadas.");
+    } catch { setError("A conexão foi interrompida. Tente conferir novamente."); }
+    finally { setIsSubmitting(false); }
+  }
 
   function toggleEvidence(evidenceId: string) {
     setEvidenceIds((currentEvidence) => currentEvidence.includes(evidenceId) ? currentEvidence.filter((id) => id !== evidenceId) : [...currentEvidence, evidenceId]);
@@ -137,21 +166,34 @@ export function TheoryForm({ investigationId, options, evidence, dialogues = [],
         </div>
       ) : (
         <div className="section-box">
-          <form onSubmit={submitTheory} onChange={() => { setSaved(""); setConfirmed(false); }}>
+          <form onSubmit={submitTheory} onChange={() => { setSaved(""); setConfirmed(false); setCheck(""); }}>
             <fieldset className="theory-fields" disabled={closed || isSubmitting}>
             <OptionGroup label="Quem cometeu o crime?" name="theory-suspect" options={options.suspects} value={suspectId} onChange={setSuspectId} lockedMessage="Nenhuma pessoa foi identificada." />
             <OptionGroup label="Qual foi o motivo?" name="theory-motive" options={options.motives} value={motive} onChange={setMotive} lockedMessage="Encontre uma evidência ou depoimento sobre o motivo." />
             <OptionGroup label="Como ocorreu?" name="theory-method" options={options.methods} value={method} onChange={setMethod} lockedMessage="Examine objetos que indiquem o método." />
             <OptionGroup label="Onde o crime ocorreu?" name="theory-location" options={options.crimeLocations} value={crimeLocation} onChange={setCrimeLocation} lockedMessage="Compare indícios para localizar o crime." />
 
-            {versionTwo ? (Object.keys(fieldLabels) as SolutionTheoryField[]).map((field) => <fieldset className="choice-set" key={field}>
-              <legend>Fontes — {fieldLabels[field]}</legend>
-              <p className="field__hint">Cada fonte certa soma; cada fonte sem relação desconta. Até oito.</p>
-              {[...evidence.map((item) => ({ type: "evidence" as const, id: item.id, label: item.name })), ...dialogues.map((turn) => ({ type: "dialogue" as const, id: turn.id, label: `${turn.speaker}: “${excerpt(turn.answer)}”` }))].map((source) => {
-                const checked = support[field].some((item) => item.type === source.type && item.id === source.id);
-                return <label className="choice" key={`${source.type}:${source.id}`}><input type="checkbox" checked={checked} disabled={!checked && support[field].length >= 8} onChange={() => setSupport((current) => ({ ...current, [field]: checked ? current[field].filter((item) => item.type !== source.type || item.id !== source.id) : [...current[field], { type: source.type, id: source.id }] }))} />{source.label}</label>;
-              })}
-            </fieldset>) : <fieldset className="choice-set choice-set--wide">
+            {versionTwo ? <fieldset className="source-board choice-set--wide">
+              <legend>Fontes da sua teoria</legend>
+              <p className="field__hint">Marque para quais conclusões cada prova ou fala serve. Cada fonte certa soma; cada fonte sem relação desconta. Até oito por conclusão.</p>
+              <p className="source-board__counts">{fields.map((field) => <span key={field}>{fieldLabels[field]} <strong>{support[field].length}</strong></span>)}</p>
+              <ul className="source-board__list">
+                {sources.map((source) => (
+                  <li className="source-row" key={`${source.type}:${source.id}`}>
+                    <span className="source-row__label">
+                      <small>{source.type === "evidence" ? "Prova" : source.speaker}</small>
+                      {source.label}
+                    </span>
+                    <span className="source-row__fields" role="group" aria-label={`Conclusões sustentadas por ${source.type === "evidence" ? source.label : `fala de ${source.speaker}`}`}>
+                      {fields.map((field) => {
+                        const checked = support[field].some((item) => item.type === source.type && item.id === source.id);
+                        return <button type="button" key={field} className={checked ? "is-on" : undefined} aria-pressed={checked} disabled={!checked && support[field].length >= 8} onClick={() => toggleSupport(field, source)}>{fieldLabels[field]}</button>;
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </fieldset> : <fieldset className="choice-set choice-set--wide">
               <legend>Quais evidências sustentam sua teoria?</legend>
               {evidence.length === 0
                 ? <p className="empty">Descubra ao menos uma evidência na cena.</p>
@@ -171,6 +213,11 @@ export function TheoryForm({ investigationId, options, evidence, dialogues = [],
 
             <div className="theory-submit">
               <button className="btn" disabled={closed || isSubmitting} onClick={saveDraft} type="button">Salvar rascunho</button>
+              {versionTwo && <div className="theory-check">
+                <button className="btn" disabled={closed || isSubmitting || missing.length > 0 || checksUsed >= 3} onClick={checkCurrentTheory} type="button">Conferir teoria</button>
+                <small>Diz quantas conclusões estão sólidas, nunca quais. Até 3 conferências por caso.</small>
+                {check && <p className="theory-check__result" role="status">{check}</p>}
+              </div>}
               <label className="choice"><input type="checkbox" checked={confirmed} disabled={closed || isSubmitting} onChange={(event) => { event.stopPropagation(); setConfirmed(event.target.checked); }} />Entendo que a acusação final encerra esta investigação e não poderá ser alterada.</label>
               <button className="btn btn--primary" disabled={closed || isSubmitting || missing.length > 0 || !confirmed} type="submit">
                 {isSubmitting ? "Avaliando..." : "Apresentar teoria"}

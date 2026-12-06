@@ -14,6 +14,8 @@ export default function SuspectsPage() {
         <InterrogationPanel
           investigationId={investigation.investigationId}
           suspects={investigation.case.suspects}
+          victimName={investigation.case.victim.name}
+          leads={investigation.suspectLeads}
           initialDialogues={investigation.dialogues}
           evidence={investigation.discoveredEvidence}
           presentedEvidenceIds={presentedEvidenceIds}

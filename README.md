@@ -160,10 +160,11 @@ o login serve para salvar e recuperar investigações.
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Login com Google |
 | `MARITACA_API_KEY` | Chave da API Maritaca |
 | `MARITACA_MODEL` | Modelo dos diálogos (padrão `sabiazinho-4`) |
+| `MARITACA_REASONING_EFFORT` | Raciocínio dos interrogatórios: `none`, `minimal`, `low` (padrão), `medium`, `high` ou `xhigh` |
 | `MARITACA_PROCEDURAL_MODEL` | Modelo de geração na Maritaca (padrão `sabia-4-thinking`) |
 | `CASE_GENERATION_PROVIDER` | Quem gera os casos: `maritaca` (padrão) ou `openrouter` |
 | `OPENROUTER_API_KEY` | Chave do OpenRouter, obrigatória com `openrouter` |
-| `OPENROUTER_PROCEDURAL_MODEL` | Modelo de geração no OpenRouter (padrão `deepseek/deepseek-v4.1-flash`) |
+| `OPENROUTER_PROCEDURAL_MODEL` | Modelo de geração no OpenRouter (padrão `openai/gpt-6-luna`) |
 | `OPENROUTER_REASONING_EFFORT` | Esforço de raciocínio: `minimal`, `low` (padrão), `medium` ou `high` |
 | `OPENROUTER_TIMEOUT_MS` | Tempo limite por tentativa no OpenRouter (padrão 150000) |
 | `CASE_GENERATION_HOURLY_LIMIT` | Limite de casos gerados por hora |

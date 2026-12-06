@@ -39,4 +39,14 @@ describe("validateConsistency", () => {
     expect(errors.some((error) => error.includes("intervalo de tempo impossível"))).toBe(true);
     expect(errors).toContain("O caso precisa ter ao menos uma evidência decisiva.");
   });
+
+  it("rejeita suspeito sem nenhum fato e suspeito que concentra o caso", () => {
+    const worldState = proceduralCaseCopy();
+    const [first, second] = worldState.suspects;
+    worldState.facts = worldState.facts.map((fact) => ({ ...fact, knownBy: fact.knownBy.filter((id) => id !== second.id).concat(fact.knownBy.includes(first.id) ? [] : [first.id]) }));
+    const errors = validateConsistency(worldState);
+    expect(errors.some((error) => error.includes(`${second.id} não conhece nenhum fato`))).toBe(true);
+    expect(errors.some((error) => error.includes(`${first.id} conhece`))).toBe(true);
+  });
 });
+

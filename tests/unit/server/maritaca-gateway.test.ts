@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateDialogueReply, generateGroundedDialogueReply } from "@/server/ai/maritaca-gateway";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { generateDialogueReply, generateGroundedDialogueReply, supportsReasoning } from "@/server/ai/maritaca-gateway";
+import { env } from "@/lib/env";
 
 const dialogueInput = {
   suspect: {
@@ -51,7 +52,35 @@ describe("generateDialogueReply", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  // Pin an S5 model so the reasoning assertions never depend on the local .env.
+  const configuredModel = env.MARITACA_MODEL;
+  beforeEach(() => { (env as { MARITACA_MODEL: string }).MARITACA_MODEL = "S5-nano"; });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    (env as { MARITACA_MODEL: string }).MARITACA_MODEL = configuredModel;
+  });
+
+  it("ignora o bloco de raciocínio dos modelos S5 e envia o esforço configurado", async () => {
+    const reply = { answer: "Estive na recepção a noite toda.", responseStyle: "neutral", usedPublicProfileFields: [], revealedFactIds: ["f1"] };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      output: [
+        { type: "reasoning", content: [{ type: "reasoning_text", text: "Devo responder com o fato f1." }] },
+        { type: "message", content: [{ type: "output_text", text: JSON.stringify(reply) }] },
+      ],
+    })));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(generateDialogueReply(dialogueInput)).resolves.toEqual(reply);
+    const request = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(request.reasoning).toEqual({ effort: env.MARITACA_REASONING_EFFORT });
+    expect(request.max_output_tokens).toBeGreaterThan(0);
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("envia esforço de raciocínio só aos modelos S5", () => {
+    expect(supportsReasoning("S5-nano")).toBe(true);
+    expect(supportsReasoning("s5-mini")).toBe(true);
+    expect(supportsReasoning("sabiazinho-4")).toBe(false);
+  });
 
   it("solicita fala natural, fatos rastreáveis e continuidade de conversa", async () => {
     const providerReply = {
@@ -72,7 +101,7 @@ describe("generateDialogueReply", () => {
     expect(request.instructions).toContain("publicProfile");
     expect(request.instructions).toContain("relação indireta");
     expect(request.instructions).toContain("Use recentConversation");
-    expect(request.instructions).toContain("confirme os fatos disponíveis");
+    expect(request.instructions).toContain("confirme o fato em poucas palavras");
     expect(request.instructions).toContain("Nunca invente");
     expect(request.text.format.schema.properties.answer).toEqual({ type: "string" });
     expect(request.text.format.schema.properties.revealedFactIds).not.toHaveProperty("maxItems");
@@ -205,7 +234,7 @@ describe("generateDialogueReply", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it("retorna erro técnico sem fabricar fala quando as duas verificações falham", async () => {
+  it("responde de forma neutra, sem fatos nem mentiras, quando as duas verificações falham", async () => {
     const rejectedReply = {
       answer: "Não tenho certeza.",
       responseStyle: "neutral",
@@ -222,6 +251,106 @@ describe("generateDialogueReply", () => {
     await expect(generateGroundedDialogueReply({
       ...dialogueInput,
       question: "vc trabalha a quanto tempo com o ricardo?",
+    })).resolves.toMatchObject({ responseStyle: "neutral", usedPublicProfileFields: [], revealedFactIds: [], statedLieIds: [] });
+  });
+
+  it("não usa a resposta neutra num confronto: falha sem registrar para o jogador tentar de novo", async () => {
+    const rejectedReply = { answer: "Não tenho certeza.", responseStyle: "neutral", usedPublicProfileFields: [], revealedFactIds: [] };
+    const verdict = { grounded: false, reason: "unsupported_claim" };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(rejectedReply) }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(verdict) }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(rejectedReply) }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(verdict) }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(generateGroundedDialogueReply({
+      ...dialogueInput,
+      question: "Essa prova desmente o que você disse.",
+      confrontedDialogue: { id: "d1", question: "Onde você estava?", answer: "Na recepção." },
     })).rejects.toMatchObject({ code: "DIALOGUE_GENERATION_FAILED" });
   });
+
+  it("dá ao verificador a conversa como contexto, o elenco público e raciocínio baixo", async () => {
+    const reply = { answer: "Quem disse isso foi a Marta? Eu continuo dizendo que saí às 18h.", responseStyle: "defensive", usedPublicProfileFields: ["alibi"], revealedFactIds: [], statedLieIds: [] };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(reply) })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify({ grounded: true, reason: "grounded" }) })));
+    vi.stubGlobal("fetch", fetchMock);
+    const otherPeople = [{ name: "Marta Lima", relationship: "Recepcionista" }];
+
+    await generateGroundedDialogueReply({
+      ...dialogueInput,
+      caseContext: { ...dialogueInput.caseContext, otherPeople },
+      question: "A Marta disse que viu você no corredor.",
+      confrontedDialogue: { id: "d1", question: "Onde estava?", answer: "Saí às 18h." },
+      history: [...dialogueInput.history, { question: "e isso?", answer: "Sobre isso eu não sei dizer.", revealedFactIds: [] }],
+    });
+
+    const generation = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).input);
+    expect(generation.publicCase).toEqual({ victimName: "Ricardo", otherPeople });
+    expect(generation.recentConversation).toHaveLength(1);
+
+    const verification = JSON.parse(fetchMock.mock.calls[1][1].body);
+    const context = JSON.parse(verification.input);
+    expect(context.publicCase.otherPeople).toEqual(otherPeople);
+    expect(context.detectiveQuestion).toBe("A Marta disse que viu você no corredor.");
+    expect(context.confrontedLine).toBe("Saí às 18h.");
+    expect(context.ownPreviousAnswers).toEqual([dialogueInput.history[0].answer]);
+    expect(verification.instructions).toContain("self_contradiction");
+    expect(verification.reasoning).toEqual({ effort: "low" });
+  });
+
+  it("pede para manter a versão quando o verificador acusa autocontradição", async () => {
+    const reply = { answer: "Saí às 18h.", responseStyle: "neutral", usedPublicProfileFields: ["alibi"], revealedFactIds: [], statedLieIds: [] };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(reply) })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify({ grounded: false, reason: "self_contradiction" }) })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(reply) })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify({ grounded: true, reason: "grounded" }) })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(generateGroundedDialogueReply(dialogueInput)).resolves.toEqual(reply);
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body).instructions).toContain("Mantenha a versão anterior");
+  });
+
+  it("com prova apresentada, falha sem registrar em vez de responder 'não sei'", async () => {
+    const rejected = { answer: "Não tenho certeza.", responseStyle: "neutral", usedPublicProfileFields: [], revealedFactIds: [], statedLieIds: [] };
+    const verdict = { grounded: false, reason: "unsupported_claim" };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(rejected) })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(verdict) })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(rejected) })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(verdict) })));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(generateGroundedDialogueReply({
+      ...dialogueInput,
+      presentedEvidence: [{ id: "camera", name: "Foto", description: "Clara no corredor." }],
+    })).rejects.toMatchObject({ code: "DIALOGUE_GENERATION_FAILED" });
+  });
+
+  it("o verificador conhece todos os fatos já contados, não só os recentes", async () => {
+    const reply = { answer: "Como eu disse, Ricardo anotou que ia me confrontar.", responseStyle: "neutral", usedPublicProfileFields: [], revealedFactIds: [], statedLieIds: [] };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify(reply) })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ output_text: JSON.stringify({ grounded: true, reason: "grounded" }) })));
+    vi.stubGlobal("fetch", fetchMock);
+    await generateGroundedDialogueReply({ ...dialogueInput, alreadyToldFactIds: ["f7"] });
+    const verification = JSON.parse(fetchMock.mock.calls[1][1].body);
+    const context = JSON.parse(verification.input);
+    expect(context.previouslyRevealedFacts.map((fact: { id: string }) => fact.id).sort()).toEqual(["f1", "f7"]);
+    expect(verification.instructions).toContain("a verdade que acabou de ser liberada");
+  });
+
+  it("não envia raciocínio e usa limites curtos em modelos sem raciocínio", async () => {
+    (env as { MARITACA_MODEL: string }).MARITACA_MODEL = "sabiazinho-4";
+    const reply = { answer: "Estive na recepção.", responseStyle: "neutral", usedPublicProfileFields: [], revealedFactIds: [], statedLieIds: [] };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ output_text: JSON.stringify(reply) })));
+    vi.stubGlobal("fetch", fetchMock);
+    await generateDialogueReply(dialogueInput);
+    const request = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(request).not.toHaveProperty("reasoning");
+    expect(request.max_output_tokens).toBe(600);
+  });
 });
+

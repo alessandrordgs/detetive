@@ -5,8 +5,9 @@ import { TheoryForm } from "@/components/investigation/theory-form";
 
 export default function TheoryPage() {
   const { investigation, closed, refreshInvestigation } = useInvestigation();
-  // Only testimony that surfaced a fact can support a conclusion; the rest is noise.
-  const dialogues = investigation.dialogues.filter((turn) => turn.revealedFact).map((turn) => ({
+  // Only testimony that stated a fact can support a conclusion; the rest is noise. A turn that
+  // repeats or confirms a known fact still counts, so drafts that cite it keep working.
+  const dialogues = investigation.dialogues.filter((turn) => turn.revealedFact || turn.repeatedFact).map((turn) => ({
     ...turn,
     speaker: investigation.case.suspects.find((suspect) => suspect.id === turn.suspectId)?.name ?? "Depoimento",
   }));
@@ -27,7 +28,7 @@ export default function TheoryPage() {
         onResolved={refreshInvestigation}
         tally={{
           questions: investigation.dialogues.length,
-          factQuestions: dialogues.length,
+          factQuestions: investigation.dialogues.filter((turn) => turn.revealedFact).length,
           evidenceFound: investigation.examinedHotspotIds.length,
           evidenceTotal: investigation.case.hotspots.length,
         }}

@@ -5,6 +5,7 @@ import { FIRST_CASE_ID, publicCaseSummary } from "@/domain/case/case-world-state
 import { seedFirstCase } from "@/server/cases/seed-case";
 import { HttpError } from "@/server/http/errors";
 import { getTheoryOptions } from "@/domain/theory/theory-options";
+import { annotateTurns, suspectLeads } from "@/domain/dialogue/interrogation-signals";
 import { assertCanAccessInvestigation, type ViewerContext } from "@/server/auth/authorization";
 import { hasGuestCapability } from "@/server/auth/guest-capability";
 
@@ -52,6 +53,8 @@ export async function getInvestigationForViewer(investigationId: string, viewer:
     orderBy: desc(dialogues.createdAt),
   });
   const revealedFactIds = dialogueHistory.flatMap((dialogue) => dialogue.revealedFactIds);
+  const chronological = [...dialogueHistory].reverse();
+  const turnSignals = annotateTurns(record.case.worldState, chronological, record.investigation.discoveredEvidenceIds);
   const [resolvedResult] = record.investigation.status === "resolved" ? await db.select({ result: results }).from(results).innerJoin(theories, eq(results.theoryId, theories.id)).where(eq(theories.investigationId, investigationId)).orderBy(desc(theories.createdAt)).limit(1) : [];
 
   return {
@@ -68,7 +71,14 @@ export async function getInvestigationForViewer(investigationId: string, viewer:
       return { ...evidence, origin: hotspot?.label ?? "Cena do crime", hotspotId: hotspot?.id ?? null };
     }),
     notebook,
-    dialogues: dialogueHistory.reverse().map(({ id, suspectId, question, answer, presentedEvidenceIds, confrontedDialogueId, responseStyle, confrontedLieIds, revealedFactIds: turnFactIds }) => ({ id, suspectId, question, answer, presentedEvidenceIds, confrontedDialogueId, responseStyle, confrontationProven: confrontedLieIds.length > 0, revealedFact: turnFactIds.length > 0 })),
+    dialogues: chronological.map(({ id, suspectId, question, answer, presentedEvidenceIds, confrontedDialogueId, responseStyle, confrontedLieIds }, index) => ({
+      id, suspectId, question, answer, presentedEvidenceIds, confrontedDialogueId, responseStyle,
+      confrontationProven: confrontedLieIds.length > 0,
+      revealedFact: turnSignals[index].factStatus === "new",
+      repeatedFact: turnSignals[index].factStatus === "repeated",
+      evidenceOutcome: turnSignals[index].evidenceOutcome,
+    })),
+    suspectLeads: suspectLeads(record.case.worldState, chronological, record.investigation.discoveredEvidenceIds),
     theoryOptions: getTheoryOptions(record.case.worldState, record.investigation.discoveredEvidenceIds, revealedFactIds),
     case: {
       id: record.case.id,

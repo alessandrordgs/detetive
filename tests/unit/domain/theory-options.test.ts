@@ -18,4 +18,14 @@ describe("getTheoryOptions", () => {
     const reversed = { ...firstCaseWorldState, theoryOptions: { ...firstCaseWorldState.theoryOptions, method: [...firstCaseWorldState.theoryOptions.method].reverse() } };
     expect(getTheoryOptions(reversed, ["evidence_bronze"], []).methods).toEqual(getTheoryOptions(firstCaseWorldState, ["evidence_bronze"], []).methods);
   });
+
+  it("conta como descoberto o fato que vem de uma prova já examinada", () => {
+    const world = {
+      ...firstCaseWorldState,
+      facts: [...firstCaseWorldState.facts, { id: "fact_from_cup", statement: "A xícara tinha resíduo.", knownBy: [], source: { type: "evidence", referenceId: "evidence_cup" } }],
+      theoryOptions: { ...firstCaseWorldState.theoryOptions, method: [{ value: "m1", label: "Método", requires: [["fact_from_cup", "evidence_cup"]] }] },
+    } as typeof firstCaseWorldState;
+    expect(getTheoryOptions(world, [], []).methods).toEqual([]);
+    expect(getTheoryOptions(world, ["evidence_cup"], []).methods).toEqual([{ value: "m1", label: "Método" }]);
+  });
 });

@@ -1,15 +1,15 @@
 :root {
-  --night: #0b1020;
-  --night-raised: #12192b;
-  --paper: #d7d0c5;
-  --paper-muted: #929aab;
-  --line: #334055;
+  --night: #232b41;
+  --night-raised: #2c354e;
+  --paper: #f0ebe2;
+  --paper-muted: #c5cbd6;
+  --line: #4b5874;
   --red: #a64e4e;
-  --green: #6e8f7d;
+  --green: #8db09c;
   --ink: #141926;
 
-  --red-text: #c06868;
-  --line-strong: #5b6d88;
+  --red-text: #e08b8b;
+  --line-strong: #8090ad;
 
   --tint-paper: color-mix(in srgb, var(--paper) 7%, transparent);
   --tint-red: color-mix(in srgb, var(--red) 16%, transparent);
@@ -21,11 +21,11 @@
   --serif: Georgia, "Times New Roman", serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
-  --t-micro: 10px;
-  --t-small: 11px;
-  --t-meta: 12px;
-  --t-body: 14px;
-  --t-lead: 17px;
+  --t-micro: 12px;
+  --t-small: 12px;
+  --t-meta: 13px;
+  --t-body: 15px;
+  --t-lead: 18px;
 
   --s1: 4px;
   --s2: 8px;

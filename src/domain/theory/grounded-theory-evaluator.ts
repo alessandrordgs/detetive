@@ -1,4 +1,5 @@
 import type { CaseWorldState, SolutionTheoryField, TheoryAssessment, TheorySupport } from "@/domain/shared/types";
+import { factsShownByEvidence } from "./evidence-facts";
 import { buildReconstruction } from "./reconstruction";
 
 /**
@@ -30,7 +31,7 @@ export function evaluateGroundedTheory(world: CaseWorldState,
     const node = world.solutionGraph?.find((item) => item.theoryField === field && item.value === selected[field]);
     const required = [...new Set(node?.supportIds ?? [])];
     const sources = input.support[field];
-    const expanded = sources.map((source) => source.type === "evidence" ? [source.id] : testimonies.find((turn) => turn.id === source.id)?.revealedFactIds ?? []);
+    const expanded = sources.map((source) => source.type === "evidence" ? [source.id, ...factsShownByEvidence(world, [source.id])] : testimonies.find((turn) => turn.id === source.id)?.revealedFactIds ?? []);
     const relevantSources = expanded.filter((ids) => ids.some((id) => required.includes(id))).length;
     const irrelevantSources = sources.length - relevantSources;
     const attachedIds = new Set(expanded.flat());

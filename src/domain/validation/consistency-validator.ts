@@ -82,6 +82,17 @@ export function validateConsistency(worldState: ProceduralWorldState) {
     }
   }
 
+  // Every interrogation should be worth something: each suspect knows at least one fact, no
+  // one holds most of the case, and in gameplay v2 each has something to hide.
+  const maxFactsPerSuspect = Math.ceil(worldState.facts.length / 2);
+  for (const suspect of worldState.suspects) {
+    const known = worldState.facts.filter((fact) => fact.knownBy.includes(suspect.id));
+    if (known.length === 0) errors.push(`O suspeito ${suspect.id} não conhece nenhum fato; todo interrogatório precisa render algo.`);
+    if (known.length > maxFactsPerSuspect) errors.push(`O suspeito ${suspect.id} conhece ${known.length} de ${worldState.facts.length} fatos; distribua para que ninguém conheça mais de ${maxFactsPerSuspect}.`);
+    const hidesSomething = known.some((fact) => fact.disclosure && fact.disclosure !== "open") || worldState.lies.some((lie) => lie.suspectId === suspect.id);
+    if (worldState.gameplayVersion === 2 && !hidesSomething) errors.push(`O suspeito ${suspect.id} não esconde nada; dê a ele um fato guarded ou uma mentira.`);
+  }
+
   for (const secret of worldState.secrets) {
     if (!suspectIds.has(secret.suspectId)) errors.push(`Segredo ${secret.id} pertence a suspeito inexistente.`);
     if (secret.revealedByFactIds.some((factId) => !factIds.has(factId))) errors.push(`Segredo ${secret.id} referencia fato inexistente.`);

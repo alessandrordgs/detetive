@@ -34,6 +34,12 @@ describe("grounded theory", () => {
     const result = evaluateGroundedTheory(world, { ...input, support: { ...support, culprit: [...support.culprit, ...flood] } }, testimonies);
     expect(result.assessment.culprit.points).toBe(16);
   });
+  it("a prova cobre o fato que ela mesma mostra", () => {
+    const withShownFact = { ...world, facts: [...world.facts, { id: "fact", statement: "O que a prova mostra.", knownBy: [], source: { type: "evidence", referenceId: "proof" } }] } as typeof world;
+    const onlyProof = { ...input, support: Object.fromEntries(fields.map((field) => [field, [{ type: "evidence", id: "proof" }]])) as TheorySupport };
+    expect(evaluateGroundedTheory(withShownFact, onlyProof, []).score).toBe(100);
+    expect(evaluateGroundedTheory(world, onlyProof, []).score).toBe(70);
+  });
   it("o culpado pesa tanto quanto as outras três conclusões juntas", () => {
     const onlyCulprit = { ...input, motive: "outro", method: "outro", crimeLocation: "outro" };
     expect(evaluateGroundedTheory(world, onlyCulprit, testimonies).score).toBe(40);

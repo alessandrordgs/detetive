@@ -208,6 +208,7 @@ const structuredWorldStateSchema = {
 function extractOutputText(payload: MaritacaResponse) {
   if (typeof payload.output_text === "string" && payload.output_text.length > 0) return payload.output_text;
   for (const output of payload.output ?? []) {
+    if (output.type === "reasoning") continue;
     for (const content of output.content ?? []) {
       if (content.type === "output_text" && typeof content.text === "string") return content.text;
       if (typeof content.text === "string") return content.text;
@@ -252,7 +253,7 @@ Comece pela verdade (culpado, método, local, motivo) e pelas provas que a demon
 # Identificadores
 - Use prefixos: suspeitos s1–s4, vítima v1, eventos t1…, evidências e1…, fatos f1…, mentiras l1…, segredos k1….
 - Nenhum id se repete, e todo id referenciado existe no próprio JSON.
-- Limites: 3 a 8 eventos, 4 a 12 fatos, 1 a 4 mentiras e 1 a 4 segredos. Planeje dentro deles: só referencie fatos que couberam na lista.
+- Limites: 3 a 8 eventos, 4 a 12 fatos (prefira 6 a 8, para uma sessão de 15 a 25 minutos), 1 a 4 mentiras e 1 a 4 segredos. Planeje dentro deles: só referencie fatos que couberam na lista.
 
 # Cena
 - Escolha um sceneTemplate dos contratos recebidos. Os hotspots usam somente os ids desse template, sem repetir.
@@ -271,6 +272,7 @@ Comece pela verdade (culpado, método, local, motivo) e pelas provas que a demon
 # Suspeitos e fatos
 - Exatamente 4 suspeitos, e culpritId é um deles. A vítima não é suspeita.
 - knownBy só contém ids de suspeitos, nunca da vítima.
+- Distribua o conhecimento: cada suspeito conhece ao menos um fato e nenhum conhece mais da metade dos fatos. Cada suspeito também esconde algo: ao menos um fato guarded que ele conhece ou uma mentira dele.
 - Fato com source.type "event": todos os suspeitos em knownBy participam daquele evento. Só o culpado participa do crime, então os outros suspeitos sabem coisas por eventos próprios (observation, movement, alibi).
 - Fato com source.type "evidence": referenceId é uma evidência existente.
 - Toda evidência precisa de ao menos um fato com evidenceId igual ao id dela, para que alguém possa comentá-la no interrogatório. Fatos sem evidência usam evidenceId null.
@@ -300,6 +302,7 @@ Comece pela verdade (culpado, método, local, motivo) e pelas provas que a demon
 - Cada evidência: um hotspot do template, categoria permitida, ao menos um fato que a cita.
 - Cada fato de evento: só participantes em knownBy.
 - Cada fato protegido: alcançável sem ciclo.
+- Cada suspeito: conhece de 1 fato até a metade dos fatos, e esconde algo (fato guarded ou mentira).
 - Cada campo da teoria: resposta correta sustentada e sem refutação; cada errada refutada.
 - Nenhum id de evento (t…) fora da timeline e de source.referenceId.`;
 

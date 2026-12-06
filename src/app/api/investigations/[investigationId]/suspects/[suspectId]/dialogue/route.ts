@@ -3,6 +3,9 @@ import { entityIdSchema, investigationIdSchema, questionSchema } from "@/lib/val
 import { getViewerContext } from "@/server/auth/authorization";
 import { interrogateSuspect } from "@/domain/dialogue/dialogue-service";
 import { errorResponse, HttpError, readJsonBody } from "@/server/http/errors";
+
+// Two drafts and two verifications fit in the gateway's 100 s deadline, plus database work.
+export const maxDuration = 120;
 import { requestNetworkSubject } from "@/server/security/rate-limit";
 
 export async function POST(request: Request, { params }: { params: Promise<{ investigationId: string; suspectId: string }> }) {
